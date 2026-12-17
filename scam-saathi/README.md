@@ -1,6 +1,6 @@
 # Scam Saathi — implementation guide
 
-Status: Stage 00 local setup verified on 17 December 2026. FastAPI serves the React/Vite landing page and health route. Phone HTTPS access is selected and documented but has not been exercised. Models, API connection, speech, phone tests, and deployment remain unverified. This folder is the project root; do not create another project inside it.
+Status: Stage 01 frontend implemented and locally checked on 17 December 2026. React/Vite provides Hindi/English selection, localised mobile screens, and browser speech controls. FastAPI serves the production build and health route. Real Android speech, enlarged-text phone layout, and HTTPS access remain unverified. Microphone recording, transcription, and GPT assessment are not implemented. This folder is the project root; do not create another project inside it.
 
 Build Part A of the EnfoldAI Voice Track: an older adult describes a suspicious message or call, receives at most two necessary follow-up questions, and hears a verdict, reason, and next action in Hindi or English.
 
@@ -71,18 +71,26 @@ Observed: six configuration tests passed; Uvicorn started successfully; real HTT
 
 Phone HTTPS method: Cloudflare Quick Tunnel to the local FastAPI server. See [Stage 00 phone HTTPS setup](docs/00_SETUP.md#phone-https-method). The tunnel executable is not installed and no public URL or phone check has been verified.
 
+## Stage 01 interface and checks
+
+Run `npm run dev` and open `http://127.0.0.1:5173/` to choose Hindi or English and try the speaker check. Only the validated language preference is stored. No microphone permission is requested, and no audio or assessment request is sent. A usable browser/device voice is required for the selected language; the app explains missing voices in that language.
+
+To preview the future flow, open `http://127.0.0.1:5173/?preview=1` and tap the translated **Open screen preview** control after choosing a language. Manual buttons advance through simulated listening, transcription, assessment, follow-up, result, and retry screens. Visible and spoken notices identify invented examples. The production build never exposes these controls, including when `?preview=1` is present.
+
+Run `npm test` for the 15 frontend tests, then `npm run build`. The tests use Node's built-in runner and a fake speech engine; no new dependencies were added. The FastAPI HTTP smoke check and six existing Python tests also passed. Browser checks covered refresh persistence, cancellation/reset, both preview languages, missing-Hindi-voice recovery, and production preview isolation. English reached the browser's speaking state; audible quality was not assessed. See [Stage 01 verification and phone checklist](docs/01_VERIFICATION.md) for evidence and remaining checks.
+
 ## Progress
 
 - [x] Read and discuss assignment.
 - [x] Write implementation instructions.
 - [x] 00 Local setup and verification complete; phone HTTPS procedure selected (not exercised).
-- [ ] 01 Phone UI and voices checked.
+- [ ] 01 Frontend implemented and locally checked; actual Android voices and enlarged-text checks pending.
 - [ ] 02 Speech providers compared and selected.
 - [ ] 03 GPT reasoning checked.
 - [ ] 04 Full flow works on phone.
 - [ ] 05 Required cases tested and repo submitted.
 
-Before the next coding task, ask for approval as required by AGENTS.md. Stage 01 has not started.
+Before the next coding task, ask for approval as required by AGENTS.md. Stage 02 has not started. Changes are left unstaged for the user to review and commit.
 
 ## Before submission
 

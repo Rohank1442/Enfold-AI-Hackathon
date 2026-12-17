@@ -29,11 +29,13 @@ Purpose: establish the user experience and verify voice output on the target pho
 
 ## Exit checklist
 
-- [ ] Hindi and English selection survives refresh; changing language works.
-- [ ] No app-generated English UI leaks into Hindi mode, except product names or intentional technical tokens such as OTP.
+- [x] Hindi and English selection survives refresh; changing language works in local browser checks.
+- [x] Hindi home, follow-up/result previews, and missing-voice recovery use Hindi; translation key parity is tested.
 - [ ] On real Android Chrome, both languages have an intelligible spoken speaker test, or a blocking voice issue is recorded and addressed.
-- [ ] Speech queues do not overlap; replay and cancellation work.
+- [x] Speech replay/cancellation and stale events are covered by fake-engine tests; browser Stop sound and language changes release controls. Audible Android checks remain pending.
 - [ ] Phone layout is readable at normal and enlarged text sizes, without horizontal scrolling.
-- [ ] Fixture/demo states are visibly identified and cannot be mistaken for live detection.
+- [x] Development previews have visible/spoken labels; production preview isolation was checked in the browser.
+
+Implementation and verification details are in [01_VERIFICATION.md](01_VERIFICATION.md). Local checks do not complete the real-phone acceptance gate. Stage 02 has not started.
 
 Next: 02_SPEECH_INPUT.md. Suggested commit: `feat: add localised mobile flow and browser speech output`.

@@ -4,7 +4,7 @@
 
 This is a time-limited Part A voice-safety app. Read README.md and docs/PRODUCT_AND_ARCHITECTURE.md before changes. Follow docs/00_SETUP.md through docs/05_TEST_AND_SUBMIT.md in sequence. The user has authorised these instruction documents; implement application code when asked to begin a stage. Complete the requested stage and its meaningful checks before moving to another stage unless the user authorises multiple stages.
 
-Before every coding task, ask the user to approve the proposed scope and wait for approval before editing source or documentation. Approval covers the agreed task and its verification fixes; request fresh approval before expanding the scope. Use React JavaScript with Vite for the frontend and FastAPI for the backend. When commits are requested, divide them by responsibility and inspect each staged diff before committing.
+Before every coding task, ask the user to approve the proposed scope and wait for approval before editing source or documentation. Approval covers the agreed task and its verification fixes; request fresh approval before expanding the scope. Use React JavaScript with Vite for the frontend and FastAPI for the backend. Divide work into sensible commit groups and provide exact git add/commit commands for the user. Do not stage or commit files yourself unless the user explicitly changes that instruction.
 
 Do not add automatic caller identification, real fraud-number lists, a database, authentication, screenshot processing, link checking, native mobile code, or Parts B/C without a scope change. Do not spawn additional agents unless explicitly requested.
 
@@ -38,5 +38,5 @@ Do not add automatic caller identification, real fraud-number lists, a database,
 - Test risky behaviour: two-question cap, quoted prompt injection, distress, benign personal questions, model/API errors, language isolation, audio cleanup, and real-phone speech.
 - Do not add tests that simply mirror CSS or trivial accessors.
 - Never claim HTTPS, phone compatibility, accuracy, latency, or safety tests passed without observing them.
-- Use scoped commits at stage boundaries when requested. Do not push, publish, or send messages unless authorised.
+- Provide scoped commit commands at stage boundaries when requested; leave staging and committing to the user. Do not push, publish, or send messages unless authorised.
 - Update progress and document actual decisions, measurements, unresolved issues, and reproducible commands. Preserve unrelated files and user work.

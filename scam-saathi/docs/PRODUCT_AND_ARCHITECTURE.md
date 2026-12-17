@@ -74,15 +74,18 @@ Android Chrome serves the UI, records microphone audio, uploads the completed cl
 | app/speech/whisper_provider.py | Multilingual faster-whisper adapter |
 | index.html | Vite document shell |
 | src/main.jsx | React root and shared style import |
-| src/ui/App.jsx | React screen components and explicit UI state |
+| src/ui/App.jsx | React screen rendering, language changes, and preview controls |
+| src/flow.js | Explicit UI reducer; synthetic transitions gated by preview state |
+| src/ui/Icon.jsx | Small decorative inline icons |
 | src/ui/styles.css | Responsive older-user layout |
-| src/i18n.js | Planned interface strings and action translations |
-| src/hooks/ | Planned small hooks for requests, recording, and speech cleanup |
+| src/i18n.js | Hindi/English copy, approved actions, synthetic examples, and language storage helpers |
+| src/speech.js | Browser speech lifecycle, voice matching, deadlines, and cancellation |
+| src/hooks/useSpeech.js | React binding and speech cleanup on unmount/page exit |
 | vite.config.js | React build into app/static; development API proxy |
 | app/static/ | Generated React build served by FastAPI; ignored by Git |
 | tests/ | Meaningful service/API tests with mocked providers |
 
-The Stage 00 React/Vite and FastAPI skeleton is implemented; speech, assessment, hooks, and localisation modules remain planned. Use JavaScript React with Vite and a Node build environment. FastAPI serves the generated build from the same origin; Node is not needed to serve that build. Consolidate tiny modules where useful. No database, queues, or custom ASR scheduling infrastructure is needed.
+The Stage 00 skeleton and Stage 01 React interface/browser speech controller are implemented and locally checked. Actual phone speech remains unverified; microphone capture, transcription, assessment, and their hooks remain planned. Only the language preference persists. Development previews need `?preview=1` plus an explicit preview action; the production build exposes no preview controls. Use JavaScript React with Vite and a Node build environment. FastAPI serves the generated build from the same origin; Node is not needed to serve that build. Consolidate tiny modules where useful. No database, queues, or custom ASR scheduling infrastructure is needed.
 
 ## Small API contract
 
