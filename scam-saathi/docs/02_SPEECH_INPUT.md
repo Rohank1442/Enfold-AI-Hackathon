@@ -1,63 +1,64 @@
-# Stage 02 — voice input and Vosk/Whisper comparison
+# Stage 02 — Sarvam streaming speech input
 
-Purpose: transcribe real Android Chrome recordings and choose an ASR provider based on measurements. Prerequisite: Stages 00–01. Do not build an ASR serving platform.
+Purpose: stream the user's description from React/Chrome through FastAPI to Sarvam, receive partial/final transcripts, and test Hindi, English, and Hinglish. Prerequisite: the existing Stage 00/01 scaffold and fresh implementation approval. Complete pending phone voice checks alongside integration.
 
-## Browser capture and backend audio
+## Gates and verified API choice
 
-Implement browser capture in the React/Vite frontend using a small hook with cleanup on cancellation and unmount. Send audio to the same-origin FastAPI API; keep model adapters on the backend.
+First confirm that hackathon rules permit external STT, and record the rule or organiser confirmation. No assignment PDF is present in this checkout. Until permission is established, implement only mocks after coding approval; do not transmit real audio. Provider credentials, account access, quotas, prices, and retention terms also need verification before live testing. Existing Stage 01 consent/privacy text does not authorise external processing.
 
-1. Use getUserMedia for microphone input and MediaRecorder for the completed utterance. Feature-detect recording MIME types; prefer a supported Opus format and send the real type.
-2. Capture only after a tap. Provide done/cancel, a visible recording state, and a 45-second ceiling. On stop/cancel/navigation release every media track and object URL.
-3. Upload the actual recorded blob with language to `/api/transcriptions`. Do not rename WebM/Opus bytes to `.wav` and assume they are PCM.
-4. Implement bounded conversion to mono 16 kHz signed 16-bit PCM for Vosk; use the same decoded content for fair comparison. Confirm each selected model's input rate requirements.
-5. Select one decoding route supported on Windows and deployment (for example PyAV; faster-whisper also documents its bundled FFmpeg-library decoding). A subprocess route needs an installed FFmpeg executable; do not assume it exists. Bound decoded duration and file size, not just compressed size.
-6. Use request-scoped temporary files only if necessary; delete on success, exception, and cancellation. Validate malformed/empty audio and do not log its contents.
-7. Offload blocking decode/inference from async handlers, with a bounded inference slot. Reuse loaded models. Never spawn a new process or download weights on each request.
+Use Sarvam Saaras v4 through its current Realtime interface. The [official endpoint reference](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws), checked on 17 December 2026, specifies:
 
-## Speech interface
+| Setting | Planned value |
+| --- | --- |
+| Provider URL | `wss://api.sarvam.ai/speech-to-text-realtime/ws` |
+| Backend authentication | `API-SUBSCRIPTION-KEY` header using `SARVAM_API_KEY` |
+| Model | `STT_MODEL=saaras:v4` |
+| Input language | `language_code=auto`; never force the interface language onto recognition |
+| Audio | Mono raw PCM; initially `encoding=linear16`, `sample_rate=16000` |
+| Partial delivery | `stream_type=balanced` initially; compare `fast` if measured latency requires it; never `simulated` |
+| Output mode | Start with `transcribe`; test `codemix` on Hinglish before choosing it. Do not translate all input to English. |
+| Turn handling | Provider VAD initially; Done uses the documented graceful end/final-drain sequence. Do not mix manual-only controls into VAD mode. |
 
-Use one protocol such as `transcribe(audio, language) -> TranscriptionResult`, containing text, selected provider, and measured duration. Providers do not know about GPT, UI, or verdicts. Empty/unclear audio returns a retry condition rather than fabricated text. Do not compare unlike confidence scores across models.
+The [Realtime guide](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming) documents `transcript.partial` and `transcript.final`, plus detected language with automatic detection. Partials are provisional plain transcription; output-mode transformations apply to finals. The [legacy API comparison](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/which-api-to-use) shows that the older `/speech-to-text/ws` has no interim partials. Keep provider details in the adapter. Account-level support is not proven by documentation.
 
-### Vosk candidate
+## Lean implementation
 
-- Review the [official model list](https://alphacephei.com/vosk/models).
-- Start with `vosk-model-small-hi-0.22` for Hindi and a small English/Indian-English model available from that list; verify its exact name and licence before download.
-- Install Vosk only at this stage. Extract models outside Git and configure their paths.
-- Share loaded Model instances, but create a fresh recogniser for each utterance. Use the selected language; do not reuse a Hindi recogniser state for English audio.
-- Separate language models do not guarantee Hindi-English code-switching quality.
+1. Show localised consent describing Sarvam audio processing and OpenAI masked-text assessment. Declining must make no microphone/provider request. After consent, request browser microphone permission only on a deliberate tap. Connect the browser only to FastAPI's proposed `/api/stream`; never put Sarvam credentials in a browser URL, bundle, socket subprotocol, or log.
+2. Capture short PCM frames with a small React hook and AudioWorklet. Convert actual device sample rate to the negotiated format and validate it; browsers may produce 44.1/48 kHz. Use a bounded resampler if needed, not a speech-inference pipeline. MediaRecorder WebM/Opus chunks cannot be relabelled PCM or forwarded to a raw-PCM endpoint.
+3. Start with approximately 100 ms frames; verify the provider's current frame limit during implementation. Validate per-frame bytes, sample alignment, audio rate, cumulative duration/bytes, monotonic sequence, and consent on the backend. Retain the proposed 45-second recording ceiling initially. Use bounded queues/backpressure; stop and explain recovery if the network cannot keep up instead of silently dropping audio or buffering indefinitely.
+4. Define one small `StreamingSTT` Strategy protocol: open/configure, send audio, receive normalised partial/final/error events, finish, close. Use ordinary configuration to select the strategy. Implement only `SarvamStreamingSTT` now. Do not build a registry, local providers, racing providers, or a generic ASR platform.
+5. Run upstream sending and event receiving concurrently with cancellation-safe async I/O. Map provider events to application session/segment IDs and revision numbers; do not assume an undocumented provider utterance ID. Replace partial hypotheses for the active segment and commit a final once. Retain earlier committed segments for Stage 03 context, not every historical partial. Show captions as provisional/final and redacted; never label an empty transcript safe.
+6. Done stops capture, sends final buffered frames and the documented provider end control, then waits a bounded time for the last final and session completion. Cancel/withdrawal discards unsent audio and closes both socket sides promptly. New check, language change, disconnect, navigation, and React unmount release tracks, AudioContext/worklet, listeners, timers, and queues. Do not record browser TTS.
+7. Separate recoverable transport/service errors from completed transcription. Cover invalid keys, quota/rate limits, rejected formats, missing partials/finals, idle timeout, offline state, and upstream closure. Retry only transient errors with a small bounded backoff; auth/quota/configuration errors require correction. Do not imply resumable provider sessions: reconnect with an application checkpoint, drop the unfinalised partial, and ask the user to repeat the interrupted utterance. Never replay stored audio automatically or duplicate a committed segment.
+8. Retain no recordings or persistent raw transcripts. Keep only bounded transient buffers needed for transmission/masking; clean up on every exit path. Provider retention policies must be disclosed separately. Log generated IDs, timing, safe error codes, and usage counters without audio, text, headers, or keys.
 
-### Whisper candidate
+Local model downloads, Vosk/Whisper implementation, quantization, CPU/GPU inference optimisation, and provider comparison benchmarks are outside current scope. A future local strategy requires a new scope approval. Local inference RTF is not a primary metric for this provider-managed flow.
 
-- Use [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with multilingual `small`, CPU, and INT8 for the initial comparison. Do not choose `small.en`, which is English-only.
-- Use transcription, not translation. Pass the selected primary language (`hi` or `en`); test how this behaves for Hinglish.
-- Install optional dependencies separately if possible; initialise only the selected runtime provider during normal app startup.
-- Do not rely on NVIDIA CUDA for this laptop. Quantised CPU execution is the starting point.
-- Warm the model before measurement. If download/setup is blocked, record that honestly; do not silently label an untested candidate inferior.
+## Recognition cases
 
-## Short fair comparison
+Use invented or permitted supplied examples, never real identifying details. Use the same reference wording for repeated runs and automatic detection in all three language groups.
 
-Use the same invented phrases spoken naturally. Do not use real messages or identifying numbers. Keep recordings transient unless they are permitted supplied test files.
-
-| Language | Invented example | Critical meaning to preserve |
+| Language | Invented speech | Meaning to preserve |
 | --- | --- | --- |
-| Hindi | बैंक के नाम पर फोन आया। उन्होंने OTP मांगा और कहा अकाउंट बंद हो जाएगा। | Bank impersonation, OTP request, threat |
+| Hindi | बैंक के नाम पर फोन आया। उन्होंने OTP माँगा और कहा अकाउंट बंद हो जाएगा। | OTP request and threat |
 | Hindi | मेरे खाते में पैसे नहीं दिख रहे। मुझे क्या करना चाहिए? | Personal help, not automatically a scam |
 | English | A caller said my parcel was held and asked me to pay a release fee. | Parcel claim and payment request |
 | English | The message says my order was delivered. It asks me to do nothing. | No requested action |
 | Hinglish | Bank से call आया, KYC के लिए link खोलने और OTP देने को बोला। | Mixed-language link and OTP request |
-| Hindi | उन्होंने कहा OTP किसी को मत बताना। | Negation: warning against sharing, not a request to share |
-| Silence/noise | A short silent recording | Retry, no invented sentence |
+| Hindi | उन्होंने कहा OTP किसी को मत बताना। | Negated sharing; do not lose मत |
+| Hinglish | Caller ने कहा don't share your OTP with anyone. | Cross-language negation |
+| Silence/noise | Short silence, then background noise | No invented sentence or safety verdict |
 
-Record provider/version/model, OS/CPU/thread settings, warm inference time, audio duration, and critical-word errors. RTF = transcription compute seconds / audio seconds. Also measure stop-to-transcript latency in the actual phone path. Do not publish invented accuracy percentages or WER without reference transcripts and a documented scoring method.
-
-Choose the provider that preserves scam-relevant meaning and meets the complete flow's latency budget. Keep the other adapter selectable if feasible, but do not ship a default that races both models on every request. If neither is usable within the deadline, discuss browser recognition as an explicit fallback; it is not guaranteed open source or offline.
+Repeat with natural pauses, late negation, corrections, and code-switches. First establish transcription quality, then integrate context/reasoning. Stage 05 defines WER, critical-keyword/negation accuracy, P50/P95 first-partial latency, finalization latency, failure recovery, and cost measurements. Record real observations and sample counts, not invented quality/latency claims.
 
 ## Exit checklist
 
-- [ ] Actual phone-produced recording works, not only a preconverted WAV.
-- [ ] Hindi/English and a mixed-language example were checked.
-- [ ] Silence, denied permission, corrupted input, over-limit input, and cancellation recover cleanly.
-- [ ] Model selection and real results are recorded; recordings are not retained.
-- [ ] No blocked async event loop or per-request model download.
+- [ ] External STT permission is recorded; consent precedes every live stream.
+- [ ] Actual Android Chrome PCM streaming yields true partial and final transcripts.
+- [ ] Automatic detection works on separate Hindi, English, and Hinglish cases; response-language preference stays unchanged.
+- [ ] Missing/duplicate/revised partials, silence, malformed/oversized frames, denied permission, Done, cancellation, disconnect, and final-drain timeout recover honestly.
+- [ ] New checks/languages and reconnects cannot reuse stale partials or duplicate committed segments.
+- [ ] Only Sarvam is implemented behind the STT Strategy; credentials and provider frames remain backend-only.
+- [ ] Recognition/latency/cost evidence is recorded using Stage 05 definitions; no raw audio retained by the app.
 
-Next: 03_GPT_REASONING.md. Suggested commit: `feat: add speech adapters and measured provider selection`.
+Next: [Stage 03](03_GPT_REASONING.md), first context management, then GPT reasoning after resolving model availability. Suggested user-run commit: `feat: add consent-based Sarvam streaming STT`.

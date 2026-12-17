@@ -2,6 +2,8 @@
 
 Purpose: establish the user experience and verify voice output on the target phone before investing in model integration. Prerequisite: Stage 00.
 
+Milestone note: the Stage 01 interface and browser TTS are implemented and locally checked; retain the observations below. The revised streaming plan adds consent, connection/recovery, partial/final captions, and real-time warnings in pending Stages 02–04. Input auto-detection must not replace the selected Hindi/English response preference. These additions have not been implemented.
+
 ## Implement
 
 1. Extend the React JavaScript frontend built with Vite: use `src/ui/App.jsx`, small components/hooks as needed, and `src/ui/styles.css`. Keep `index.html` as the document shell; `app/static` is generated build output. Give each source file a purpose header and functions a short role comment. FastAPI serves the production build from the same origin.
@@ -12,7 +14,7 @@ Purpose: establish the user experience and verify voice output on the target pho
 6. Add a user-initiated speaker check after selection: a brief phrase in that language. Initial autoplay can be blocked; retain a large listen/replay action.
 7. Before a new utterance, cancel queued app speech. Handle start/end/error events and release disabled controls. Handle empty voice lists with a bounded wait and a visible failure rather than spinning forever.
 8. If Hindi voice is unavailable, explain the issue in Hindi and guide the user to enable a Hindi voice in device speech settings, or add another speech-output provider later. Do not silently switch to English or claim voice compliance passed.
-9. Provide a microphone button and a large done-speaking button. Actual capture/upload is Stage 02. Do not automatically record while the app is talking.
+9. Provide a microphone button and a large done-speaking button. Actual consent-based PCM capture/WebSocket streaming is Stage 02. Do not automatically record while the app is talking.
 10. Provide hear-again, new-check, cancel, and language-change actions. Keep the most relevant one prominent; avoid showing all controls at once.
 11. Release speech listeners and browser resources in React effect cleanup. Verify mount/unmount behaviour under StrictMode without duplicate speech or microphone access. Render untrusted text through React text interpolation; never use `dangerouslySetInnerHTML`.
 
@@ -26,6 +28,7 @@ Purpose: establish the user experience and verify voice output on the target pho
 - Recording permission is requested when the user taps the microphone, not on first page load.
 - A language change cancels current work, clears its session, and prevents late responses from updating the new-language screen.
 - Render suspicious text without active links. Do not show raw exception strings.
+- When enabling live streaming, add localised provider consent with decline/withdrawal before capture/transmission, and replace the current setup-only privacy note. Consent covers Sarvam audio processing and masked OpenAI input; browser permission alone is insufficient. Keep the current no-recording claim only while the microphone is actually disabled.
 
 ## Exit checklist
 
@@ -38,4 +41,4 @@ Purpose: establish the user experience and verify voice output on the target pho
 
 Implementation and verification details are in [01_VERIFICATION.md](01_VERIFICATION.md). Local checks do not complete the real-phone acceptance gate. Stage 02 has not started.
 
-Next: 02_SPEECH_INPUT.md. Suggested commit: `feat: add localised mobile flow and browser speech output`.
+Next: [02_SPEECH_INPUT.md](02_SPEECH_INPUT.md), after its API-permission and coding-approval gates. The completed Stage 01 work remains a milestone; new streaming functionality needs separate tests. Supply commit commands for the user rather than staging/committing.

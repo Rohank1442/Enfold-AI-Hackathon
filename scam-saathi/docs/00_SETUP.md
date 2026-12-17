@@ -1,12 +1,12 @@
 # Stage 00 — set up the project
 
-Purpose: get a minimal backend running before downloading speech models. Prerequisite: read AGENTS.md and PRODUCT_AND_ARCHITECTURE.md.
+Purpose: preserve the completed FastAPI/React setup and define the pending external-provider configuration migration. Prerequisite: read AGENTS.md and PRODUCT_AND_ARCHITECTURE.md. No local speech models are required.
 
 ## Available and still needed
 
 Python 3.11.9, Git, Node 22.22.2, and npm 10.9.7 are available. Backend dependencies are installed in `.venv`, React/Vite dependencies are installed, and local Stage 00 checks passed. The `py` launcher fails to discover Python here; use the explicit interpreter path below. API billing, phone HTTPS, and deployment remain untested.
 
-The developer needs an OpenAI API key with usable API access; a ChatGPT subscription is not evidence of API credit. Create/store the key privately. Never paste it in chat. Choose a GPT model available to that account that supports the structured-output API used by the implementation. Keep the name configurable and confirm it with one tiny synthetic request.
+Live integration needs usable Sarvam and OpenAI API accounts, subject to external-API hackathon permission and localised user consent. A ChatGPT subscription does not establish API credit. Create/store keys privately; never paste them in chat. The requested OpenAI model has an [availability blocker](PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions); resolve it before a synthetic Responses verification request. No provider call is needed for the existing setup-only checks.
 
 ## Actions
 
@@ -20,48 +20,61 @@ Set-Location '<project-root>'
 & .\.venv\Scripts\python.exe -m pip install --upgrade pip
 ```
 
-4. Create requirements.txt for the core backend: FastAPI, Uvicorn, OpenAI Python SDK, python-multipart, and one environment-loading approach. Add pytest/httpx only for relevant tests. Install the verified requirements:
+4. The current requirements files record the tested Stage 00 dependencies: FastAPI, Uvicorn, OpenAI SDK, Pydantic, python-multipart, and python-dotenv. Install those verified requirements below. After approval, add a supported async Sarvam SDK or direct WebSocket client only as needed; pin after a working install. The old multipart dependency is historical, not a requirement to build a clip-upload API.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements.lock.txt
 ```
 
-5. Create `.gitignore` before secrets or models: exclude `.env`, `.venv/`, Python/test caches, model downloads, temporary audio, and local benchmark recordings. Keep dependency definitions and synthetic text fixtures tracked.
+5. Keep `.env`, `.venv/`, caches, temporary audio, and recordings ignored. Existing model-download exclusions may remain defensive safeguards; no model downloads belong to the current plan. Keep dependency definitions and synthetic reference text tracked.
 6. Create `.env.example` with empty secret values; create ignored `.env` locally. Load it server-side only.
-7. Create app assembly, configuration, health route, and a minimal React/Vite landing page. The Vite build outputs to `app/static`, which FastAPI serves from the same origin. No assessment or speech model download yet.
+7. The app assembly, configuration, health route, and React/Vite scaffold are implemented. The Vite build outputs to `app/static`, served by FastAPI from the same origin. Stage 01 language and browser TTS work builds on this. No Sarvam stream or GPT assessment exists yet.
 8. After app/main.py exists, run:
 
 ```powershell
 & .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Build the landing page first with `npm ci` and `npm run build` from the project root. For frontend development, use `npm run dev`; it proxies `/api` to FastAPI on port 8000. The phone flow will use the FastAPI same-origin build.
+Build the frontend first with `npm ci` and `npm run build` from the project root. `npm run dev` currently proxies HTTP `/api` to FastAPI on port 8000; WebSocket upgrade proxying must be added when streaming is implemented. The phone flow will use the FastAPI same-origin HTTPS/WSS build.
 
 9. Open `http://127.0.0.1:8000` on this computer. This is not the phone URL. Establish an HTTPS route for the phone early: deploy to a suitable host or use a temporary HTTPS development tunnel if available. Document setup when chosen; an HTTP LAN address is not an adequate phone microphone solution.
 
-## Configuration to introduce as used
+## Planned backend configuration
+
+Documentation contract only: `.env.example` and `app/config.py` are unchanged and still contain obsolete local-provider settings. Migrate them together after implementation approval. The target secret-free template is:
+
+```dotenv
+SARVAM_API_KEY=
+OPENAI_API_KEY=
+STT_PROVIDER=sarvam
+STT_MODEL=saaras:v4
+# Requested target; currently retired. Resolve availability before live integration.
+OPENAI_MODEL=gpt-5-mini
+MAX_AUDIO_SECONDS=45
+MAX_UPLOAD_BYTES=8388608
+SESSION_TTL_SECONDS=900
+```
 
 | Variable | Meaning |
 | --- | --- |
-| OPENAI_API_KEY | Backend-only secret |
-| OPENAI_MODEL | Verified available GPT model name |
-| STT_PROVIDER | `vosk` or `whisper` |
-| VOSK_HI_MODEL_PATH | Extracted Hindi model directory |
-| VOSK_EN_MODEL_PATH | Extracted English model directory |
-| WHISPER_MODEL | Multilingual model size, initially `small` for comparison |
-| MAX_AUDIO_SECONDS | Proposed recording ceiling: 45 seconds |
-| MAX_UPLOAD_BYTES | Proposed compressed-upload ceiling: 8 MiB |
+| SARVAM_API_KEY | Backend-only Sarvam secret; required when streaming is enabled |
+| OPENAI_API_KEY | Backend-only OpenAI secret; required when reasoning is enabled |
+| STT_MODEL | `saaras:v4`; validated by the selected strategy |
+| OPENAI_MODEL | Configurable Responses model; requested `gpt-5-mini` has a documented retirement blocker |
+| STT_PROVIDER | `sarvam`; single implemented Strategy, with future providers out of scope |
+| MAX_AUDIO_SECONDS | Proposed 45-second ceiling per user recording turn |
+| MAX_UPLOAD_BYTES | Proposed 8 MiB cumulative stream-byte ceiling; add a separate per-frame bound in the streaming implementation |
 | SESSION_TTL_SECONDS | Proposed idle expiry: 900 seconds |
 
-Do not require an inactive speech provider's settings. Avoid logging config objects containing keys. Propose names consistently with implementation and explain any change.
+Remove `VOSK_HI_MODEL_PATH`, `VOSK_EN_MODEL_PATH`, and `WHISPER_MODEL` from active configuration on migration. Keep provider secrets server-side, exclude both keys from repr/logs, and validate settings when their capability is enabled. Permit empty credentials for setup-only mode, with health capabilities false. Stage 02 should not require working OpenAI access just to test STT. No secrets may use a `VITE_` prefix or appear in browser assets, URLs, frames, or logs. Verify API access separately from syntactically valid configuration.
 
 ## Exit checklist
 
 - [x] Root page and health route run under Uvicorn; React JS/CSS assets return HTTP 200.
-- [x] Invalid limits, unknown provider, and partial credentials raise useful errors. Empty credentials permit setup only.
+- [x] Historical configuration tests validated limits, old provider selection, and partial OpenAI credentials. Empty credentials permit setup only. Sarvam cases await migration.
 - [x] Secret values, virtual environment, model files, recordings, and generated assets are ignored by Git.
 - [x] Phone HTTPS method selected and documented below; installation and actual phone access remain pending.
-- [x] README records installed versions, six passing configuration tests, HTTP checks, and the successful React build. Speech is not implemented.
+- [x] README records installed versions, six passing configuration tests, HTTP checks, and the successful React build. Browser TTS was added in Stage 01; external STT/reasoning remain unimplemented.
 
 ## Phone HTTPS method
 

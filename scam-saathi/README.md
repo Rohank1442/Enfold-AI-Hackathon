@@ -2,6 +2,8 @@
 
 Status: Stage 01 frontend implemented and locally checked on 17 December 2026. React/Vite provides Hindi/English selection, localised mobile screens, and browser speech controls. FastAPI serves the production build and health route. Real Android speech, enlarged-text phone layout, and HTTPS access remain unverified. Microphone recording, transcription, and GPT assessment are not implemented. This folder is the project root; do not create another project inside it.
 
+The pending implementation plan now uses consent-based Sarvam streaming STT and OpenAI Responses reasoning. Only Markdown documentation has been migrated; the existing configuration/template still targets the obsolete local providers. See the product guide's [code migration inventory](docs/PRODUCT_AND_ARCHITECTURE.md#existing-code-to-migrate-after-approval) before coding.
+
 Build Part A of the EnfoldAI Voice Track: an older adult describes a suspicious message or call, receives at most two necessary follow-up questions, and hears a verdict, reason, and next action in Hindi or English.
 
 ## Start here
@@ -12,24 +14,26 @@ Open this folder in Codex or VS Code:
 
 Read [AGENTS.md](AGENTS.md) and [the product and architecture](docs/PRODUCT_AND_ARCHITECTURE.md). Then implement the numbered guides in order. No Android Studio is required.
 
-| Order | Guide | Deliverable | Suggested share of a 180-minute build |
+| Order | Guide | Deliverable | Budget / planning status |
 | --- | --- | --- | --- |
 | 00 | [Setup](docs/00_SETUP.md) | Running FastAPI skeleton, private configuration | 15 min |
 | 01 | [Phone UI and language](docs/01_PHONE_UI.md) | Localised screens, browser voice test | 30 min |
-| 02 | [Speech input](docs/02_SPEECH_INPUT.md) | Real phone recordings transcribed; Vosk/Whisper comparison | 35 min |
-| 03 | [GPT reasoning](docs/03_GPT_REASONING.md) | Structured assessment and bounded conversation | 35 min |
-| 04 | [Complete flow](docs/04_INTEGRATION.md) | Hindi/English voice journey on Android Chrome | 30 min |
-| 05 | [Test and submit](docs/05_TEST_AND_SUBMIT.md) | Phone evidence, reproducible README, GitHub submission | 35 min |
+| 02 | [Streaming speech input](docs/02_SPEECH_INPUT.md) | Sarvam STT, automatic detection, Hindi/English/Hinglish transcription evidence | Re-estimate for streaming |
+| 03 | [Context and GPT reasoning](docs/03_GPT_REASONING.md) | Masked conversation context, meaningful-update gate, Responses structured decisions | Re-estimate after API gates |
+| 04 | [Warnings and spoken flow](docs/04_INTEGRATION.md) | Real-time warnings, preferred-language guidance, browser TTS | Re-estimate after Stage 03 |
+| 05 | [Test and submit](docs/05_TEST_AND_SUBMIT.md) | End-to-end measurements, phone evidence, runnable submission | Reserve at least final 30 min |
 
-These are budgets, not promises. Recalculate against actual time remaining before starting. Reserve the last 30 minutes for real-phone testing and submission. Cut bonus features first; preserve required voice input/output and both languages.
+The original 180-minute build split is historical. Recalculate pending work against actual time remaining before starting; reserve the last 30 minutes for real-phone testing and submission. Cut bonus features first; preserve required voice input/output and both response languages.
 
 ## Decisions already made
 
 - Android Google Chrome mobile web app, opened over HTTPS.
 - First launch asks Hindi or English; remember the choice on the device. All app-generated text and speech follow it.
 - FastAPI serves the React/Vite build from the same origin. Vite is used for frontend development and builds into `app/static`.
-- Compare Vosk and Whisper on actual synthetic Hindi/English/Hinglish examples; use one configured provider at a time.
-- GPT API performs assessment and follow-up generation. Keep the key on the backend.
+- Sarvam Saaras v4 is the only planned STT implementation, conditional on hackathon permission for external APIs. Stream through FastAPI with automatic Hindi/English/Hinglish recognition and partial/final transcripts. A small Strategy interface allows future providers; local inference/downloads/tuning are outside current scope.
+- Use the OpenAI Responses API with masked conversation context and structured risk, indicators, explanation, and recommended action. Trigger on meaningful revisions rather than every partial; reply in the chosen Hindi/English language. Keys stay on the backend.
+- Requested `OPENAI_MODEL=gpt-5-mini` remains recorded, but live reasoning is blocked by its documented retirement. The product guide's [API verification](docs/PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) records sources and the required model decision; no replacement has been selected or verified.
+- Obtain explicit provider-processing consent before audio transmission; mask sensitive transcript values before GPT and avoid raw-content persistence.
 - Browser speech synthesis initially; verify a usable Hindi and English voice on the phone.
 - No database, accounts, stored recordings, or persistent conversation-content logs.
 - No caller-number reputation, automatic call interception, native app, Parts B/C, or bonus features in the first build.
@@ -53,7 +57,7 @@ With Python 3.11 installed, create the backend environment and install dependenc
 
 The app page is served at `http://127.0.0.1:8000/`; basic readiness is at `/api/health`. Python 3.11.9 is already installed at the explicit path above; the `py` launcher does not discover it in this environment. On another machine, use your Python 3.11 executable path or `py -3.11` if supported. Run one backend worker.
 
-An empty, ignored `.env` exists locally. Copy the fields from `.env.example` when needed. Assessment credentials are optional in Stage 00; if set, provide both `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env`. They are loaded only by FastAPI, never Vite. Do not prefix secrets with `VITE_`. Inactive speech model paths are optional. No external API call is performed at this stage.
+The local `.env` is ignored. Current Stage 00 code permits empty credentials; if an OpenAI key is set, its model setting must also be set. No external API call is performed by this scaffold. The revised configuration contract is in [Stage 00](docs/00_SETUP.md#planned-backend-configuration). Do not copy its new Sarvam settings into the existing code expecting them to work: `app/config.py` and `.env.example` await implementation approval. Keep keys backend-only and never use `VITE_` secret variables.
 
 `npm run dev` starts Vite for development and proxies `/api` to FastAPI on port 8000. Use the built frontend served by FastAPI for the future phone journey.
 
@@ -67,7 +71,7 @@ Environment: Windows, Python 3.11.9, Node 22.22.2, npm 10.9.7. Installed direct 
 & .\.venv\Scripts\python.exe -m pip check
 ```
 
-Observed: six configuration tests passed; Uvicorn started successfully; real HTTP requests returned 200 for the health route, React document, JS/CSS assets, and OpenAPI schema. The smoke script uses temporary port 8001 and stops its server. The health response reports assessment/transcription availability as false. `pip check` passed and `npm run build` succeeded. Git ignores `.env`, `.venv`, dependencies, generated assets, models, and recordings. These checks do not establish speech or phone compatibility.
+Previously observed: six configuration tests passed; Uvicorn started successfully; real HTTP requests returned 200 for the health route, React document, JS/CSS assets, and OpenAPI schema. The smoke script uses temporary port 8001 and stops its server. The health response reports assessment/transcription availability as false. `pip check` passed and `npm run build` succeeded. Git ignores `.env`, `.venv`, dependencies, generated assets, models, and recordings. These results describe the completed scaffold, including its old configuration assertions; they do not validate Sarvam or the revised pipeline.
 
 Phone HTTPS method: Cloudflare Quick Tunnel to the local FastAPI server. See [Stage 00 phone HTTPS setup](docs/00_SETUP.md#phone-https-method). The tunnel executable is not installed and no public URL or phone check has been verified.
 
@@ -85,13 +89,13 @@ Run `npm test` for the 15 frontend tests, then `npm run build`. The tests use No
 - [x] Write implementation instructions.
 - [x] 00 Local setup and verification complete; phone HTTPS procedure selected (not exercised).
 - [ ] 01 Frontend implemented and locally checked; actual Android voices and enlarged-text checks pending.
-- [ ] 02 Speech providers compared and selected.
-- [ ] 03 GPT reasoning checked.
-- [ ] 04 Full flow works on phone.
-- [ ] 05 Required cases tested and repo submitted.
+- [ ] 02 External STT permitted, consent-based Sarvam stream and Hindi/English/Hinglish transcription tested.
+- [ ] 03 Context/masking/gating tested; model availability resolved and Responses reasoning checked.
+- [ ] 04 Real-time warnings and multilingual browser speech work on the phone.
+- [ ] 05 End-to-end latency/quality/costs measured, required cases tested, and repo submitted.
 
-Before the next coding task, ask for approval as required by AGENTS.md. Stage 02 has not started. Changes are left unstaged for the user to review and commit.
+Before the next coding task, ask for approval as required by AGENTS.md. Stage 02 implementation has not started. Current priority is STT integration and recognition testing, then context, reasoning, warnings, multilingual spoken output, and end-to-end measurements. The existing browser TTS is reused; its real-phone acceptance remains open. No files are staged or committed by the agent.
 
 ## Before submission
 
-Replace this documentation-first README with a user-facing project README containing the tested install/run commands, environment variables, model download instructions and licences, deployment URL if available, supported phone/browser, architecture, limitations, and actual validation results. Retain links to these build guides. Do not describe planned features as working.
+Replace this build-oriented README with a user-facing README containing tested install/run commands, secret-free provider configuration, API permission/access requirements, consent and masking behaviour, deployment URL if available, supported phone/browser, architecture, limitations, and actual validation results including costs. Retain build-guide links. No local model-download instructions are required for this architecture. Do not describe planned features as working.

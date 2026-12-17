@@ -1,6 +1,6 @@
 # Stage 01 — implementation and verification
 
-Scope: React JavaScript with Vite, language preference, mobile screens, and browser speech output. Microphone capture/upload and GPT assessment remain for later stages. No new npm dependencies were added. Every source module has a purpose comment and named functions have role comments.
+Scope: historical Stage 01 checks of React JavaScript with Vite, language preference, mobile screens, and browser speech output. The pending plan now uses consent-based Sarvam WebSocket streaming and OpenAI Responses reasoning; those features are not covered by these results. No new npm dependencies were added for Stage 01. Every source module has a purpose comment and named functions have role comments.
 
 ## Modules
 
@@ -13,6 +13,8 @@ Scope: React JavaScript with Vite, language preference, mobile screens, and brow
 | `src/ui/App.jsx`, `Icon.jsx`, `styles.css` | Screen rendering, navigation, focus, icons, and accessible layout |
 
 The app never starts speech on mount or requests microphone access. On the normal home screen the microphone control is disabled with an explanation. The speaker check is available through a tap. A language change cancels speech and clears transient preview context. Only `scam-saathi-language` (`hi-IN` or `en-IN`) is written to localStorage. Blocked/invalid storage recovers without blocking the interface.
+
+These are observations of the current scaffold, not restrictions against the approved streaming direction. When live capture is implemented, replace the setup-only no-recording privacy text, obtain provider-processing consent, and add tests for its decline/withdrawal paths. Preserve language persistence and browser-TTS cancellation behaviour.
 
 Speech loads voices initially and on `voiceschanged`. Exact locale matching is preferred; another locale of the same language is acceptable. Hindi never falls back to English. Voice discovery waits at most 2.5 seconds, playback start at most 5 seconds, and playback at most 45 seconds after start. Missing voices or playback failures release controls and show translated retry guidance. These are recovery deadlines, not measured speech latency. Browser voices may depend on device or external speech services; no offline guarantee is made.
 
@@ -45,7 +47,7 @@ Observed on 17 December 2026:
 | Responsive layout | Effective viewports around 327 and 1164 CSS pixels showed no document horizontal overflow; inspected buttons were at least 52 CSS pixels high |
 | Browser errors | No captured console errors/warnings in the checked production page |
 
-The in-app browser does not substitute for Android Chrome. Browser speaking events do not prove audible/intelligible speech. Enlarged-text and real-phone acceptance remain pending. Nothing was staged or committed by the agent.
+The in-app browser does not substitute for Android Chrome. Browser speaking events do not prove audible/intelligible speech. Enlarged-text and real-phone acceptance remain pending. Nothing was staged or committed by the agent during Stage 01. The later documentation-only architecture migration has not rerun or extended these application checks; new pipeline measurements belong in Stage 05.
 
 ## Preview the future screens
 
