@@ -2,7 +2,7 @@
 
 Purpose: preserve the agreed scope and user experience so implementation does not drift.
 
-Status: Stage 00 and Stage 01 local milestones remain valid. The architecture below is the new target, not implemented capability. This documentation update changes no code, configuration files, dependencies, or previous test results.
+Status: Stage 00 and Stage 01 local milestones remain valid. The architecture below remains the target. The approved configuration-only migration selects `saaras:v4` and `gpt-6.1-terra`; provider integration is still unimplemented. Previous milestone evidence is retained, and current configuration checks are recorded in Stage 00.
 
 ## Source and required behaviour
 
@@ -71,7 +71,7 @@ flowchart LR
     A[React in Chrome] -->|WebSocket after consent| B[FastAPI backend]
     B --> C[Sarvam streaming STT]
     C -->|Partial and final transcripts| D[Conversation context manager]
-    D -->|Masked meaningful updates| E[OpenAI Responses reasoning]
+    D -->|Masked meaningful updates| E[OpenAI Responses with GPT-6.1 Terra]
     E --> F[Validated structured response]
     F --> G[Frontend warning]
     G --> H[Browser text to speech]
@@ -86,7 +86,9 @@ Checked against official documentation on 17 December 2026; no authenticated API
 | Sarvam Saaras v4 | Use `STT_MODEL=saaras:v4`. The [Realtime guide](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming) documents live partial/final events and automatic detection. Account access remains untested. |
 | Streaming transport | Select Realtime, not the legacy final-only socket. The [API comparison](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/which-api-to-use) confirms this distinction. Exact parameters belong in Stage 02. |
 | OpenAI Responses | Use strict structured output with server validation through the [Responses structured-output API](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses). Keep context in bounded application memory. |
-| Requested initial GPT model | Preserve `OPENAI_MODEL=gpt-5-mini` as the requested target, but it is blocked for a standard live integration: the [model page](https://developers.openai.com/api/docs/models/gpt-5-mini) marks it shut down, and [deprecations](https://developers.openai.com/api/docs/deprecations) lists 11 December 2026. Obtain approval for an available replacement and verify a synthetic Responses request before integration; do not silently substitute a model. |
+| Initial reasoning model | Use configurable `OPENAI_MODEL=gpt-6.1-terra`, approved by the user. The [Terra model reference](https://developers.openai.com/api/docs/models/gpt-6.1-terra) documents Responses and structured-output support. Verify account access and benchmark actual latency during integration. |
+
+The earlier `gpt-5-mini` target is superseded. [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations) records its 11 December 2026 shutdown and Terra replacement. This history is not a remaining model-selection blocker; no new change to the streaming/context/security architecture is implied.
 
 ## Module boundaries
 
@@ -136,9 +138,9 @@ Input language detection and response language are separate. A stable, meaningfu
 
 | Existing file(s) | Conflict or missing capability |
 | --- | --- |
-| `app/config.py` | Accepts only `vosk`/`whisper`; lacks Sarvam key/model fields. Keep validated limits and secret redaction while migrating the strategy selector. |
-| `.env.example` | Still advertises local model paths and lacks Sarvam settings. The planned replacement is specified in Stage 00; the file itself is unchanged in this documentation-only update. |
-| `tests/test_config.py` | Asserts obsolete provider/path behaviour; replace those cases and add Sarvam validation/secret masking tests. Preserve unaffected configuration tests. |
+| `app/config.py` | Configuration migration complete: Sarvam key/model, Terra default/override, optional independent keys, retained bounds, and both secrets excluded from repr. Runtime provider checks belong to the future adapters. |
+| `.env.example` | Secret-free Sarvam/Terra template migrated. Local `.env` model entries updated with unrelated entries preserved. No credentials belong in Git. |
+| `tests/test_config.py` | Updated defaults/overrides, optional independent keys, blank fallback, invalid provider/model, repr redaction, and template checks; numeric/environment tests preserved. |
 | `app/main.py`, `scripts/verify_stage00.py` | Only health/static serving exists, and the smoke test asserts exactly two routes/capabilities false. Extend both when new endpoints are actually implemented; configuration alone must not claim readiness. |
 | `src/ui/App.jsx`, `src/flow.js`, `src/i18n.js` | Normal microphone is disabled and state transitions are synthetic. Add consent, live partial/final handling, warning state, redacted captions, and current external-processing copy. Preserve localisation, safe rendering, and development-preview isolation. |
 | `tests/frontend/flow.test.js` | Its normal-flow prohibition is correct for the current scaffold; update it to allow actual provider events after consent while retaining the prohibition on synthetic production results. |

@@ -1,12 +1,12 @@
 # Stage 00 — set up the project
 
-Purpose: preserve the completed FastAPI/React setup and define the pending external-provider configuration migration. Prerequisite: read AGENTS.md and PRODUCT_AND_ARCHITECTURE.md. No local speech models are required.
+Purpose: preserve the completed FastAPI/React setup and document the approved Sarvam/Terra backend configuration. Prerequisite: read AGENTS.md and PRODUCT_AND_ARCHITECTURE.md. No local speech models are required.
 
 ## Available and still needed
 
 Python 3.11.9, Git, Node 22.22.2, and npm 10.9.7 are available. Backend dependencies are installed in `.venv`, React/Vite dependencies are installed, and local Stage 00 checks passed. The `py` launcher fails to discover Python here; use the explicit interpreter path below. API billing, phone HTTPS, and deployment remain untested.
 
-Live integration needs usable Sarvam and OpenAI API accounts, subject to external-API hackathon permission and localised user consent. A ChatGPT subscription does not establish API credit. Create/store keys privately; never paste them in chat. The requested OpenAI model has an [availability blocker](PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions); resolve it before a synthetic Responses verification request. No provider call is needed for the existing setup-only checks.
+Live integration needs usable Sarvam and OpenAI API accounts, subject to external-API hackathon permission and localised user consent. A ChatGPT subscription does not establish API credit. Create/store keys privately; never paste them in chat. The approved initial reasoning model is `gpt-6.1-terra`; verify account access with a synthetic Responses request and benchmark latency during integration. [Official API support](PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) has been checked. No provider call is needed for setup-only checks.
 
 ## Actions
 
@@ -39,17 +39,16 @@ Build the frontend first with `npm ci` and `npm run build` from the project root
 
 9. Open `http://127.0.0.1:8000` on this computer. This is not the phone URL. Establish an HTTPS route for the phone early: deploy to a suitable host or use a temporary HTTPS development tunnel if available. Document setup when chosen; an HTTP LAN address is not an adequate phone microphone solution.
 
-## Planned backend configuration
+## Backend configuration
 
-Documentation contract only: `.env.example` and `app/config.py` are unchanged and still contain obsolete local-provider settings. Migrate them together after implementation approval. The target secret-free template is:
+Implemented configuration: `app/config.py` and the secret-free `.env.example` now use Sarvam and Terra. The ignored local `.env` has the two selected model entries; other entries were preserved. Template:
 
 ```dotenv
 SARVAM_API_KEY=
 OPENAI_API_KEY=
 STT_PROVIDER=sarvam
 STT_MODEL=saaras:v4
-# Requested target; currently retired. Resolve availability before live integration.
-OPENAI_MODEL=gpt-5-mini
+OPENAI_MODEL=gpt-6.1-terra
 MAX_AUDIO_SECONDS=45
 MAX_UPLOAD_BYTES=8388608
 SESSION_TTL_SECONDS=900
@@ -60,18 +59,18 @@ SESSION_TTL_SECONDS=900
 | SARVAM_API_KEY | Backend-only Sarvam secret; required when streaming is enabled |
 | OPENAI_API_KEY | Backend-only OpenAI secret; required when reasoning is enabled |
 | STT_MODEL | `saaras:v4`; validated by the selected strategy |
-| OPENAI_MODEL | Configurable Responses model; requested `gpt-5-mini` has a documented retirement blocker |
-| STT_PROVIDER | `sarvam`; single implemented Strategy, with future providers out of scope |
+| OPENAI_MODEL | Configurable Responses model, initially `gpt-6.1-terra`; benchmark latency during integration |
+| STT_PROVIDER | `sarvam`; only accepted provider setting. The strategy itself remains to be implemented. |
 | MAX_AUDIO_SECONDS | Proposed 45-second ceiling per user recording turn |
 | MAX_UPLOAD_BYTES | Proposed 8 MiB cumulative stream-byte ceiling; add a separate per-frame bound in the streaming implementation |
 | SESSION_TTL_SECONDS | Proposed idle expiry: 900 seconds |
 
-Remove `VOSK_HI_MODEL_PATH`, `VOSK_EN_MODEL_PATH`, and `WHISPER_MODEL` from active configuration on migration. Keep provider secrets server-side, exclude both keys from repr/logs, and validate settings when their capability is enabled. Permit empty credentials for setup-only mode, with health capabilities false. Stage 02 should not require working OpenAI access just to test STT. No secrets may use a `VITE_` prefix or appear in browser assets, URLs, frames, or logs. Verify API access separately from syntactically valid configuration.
+The old local-model fields were removed from active settings and `.env.example`; obsolete providers are rejected. Missing/blank model values use `saaras:v4` and `gpt-6.1-terra`. An explicit `OPENAI_MODEL` is configurable; `STT_MODEL` currently validates the selected Saaras v4 contract. Both keys are excluded from settings repr and are independently optional in setup-only mode. Do not log settings or require OpenAI access just to configure/test STT. Health availability flags stay false until implementation. No secrets may use a `VITE_` prefix or appear in browser assets, URLs, frames, or logs. Verify account access separately from syntactically valid settings.
 
 ## Exit checklist
 
 - [x] Root page and health route run under Uvicorn; React JS/CSS assets return HTTP 200.
-- [x] Historical configuration tests validated limits, old provider selection, and partial OpenAI credentials. Empty credentials permit setup only. Sarvam cases await migration.
+- [x] Updated configuration tests validate defaults/overrides, independent optional keys, blank fallback, obsolete-provider rejection, numeric limits, environment precedence, both secrets redacted from repr, and the secret-free template. Historical Stage 00 checks remain recorded.
 - [x] Secret values, virtual environment, model files, recordings, and generated assets are ignored by Git.
 - [x] Phone HTTPS method selected and documented below; installation and actual phone access remain pending.
 - [x] README records installed versions, six passing configuration tests, HTTP checks, and the successful React build. Browser TTS was added in Stage 01; external STT/reasoning remain unimplemented.

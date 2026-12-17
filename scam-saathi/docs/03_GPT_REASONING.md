@@ -4,7 +4,9 @@ Purpose: maintain meaningful context across streamed transcript segments, mask s
 
 ## Model availability and API choice
 
-Use the OpenAI Responses API. Keep the requested initial `OPENAI_MODEL=gpt-5-mini` configurable, but do not claim it can be used now: official documentation checked on 17 December 2026 marks it shut down, with retirement dated 11 December 2026. The [product guide](PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) records the sources. Obtain approval for an available replacement, verify its schema/parameter support, then perform one tiny synthetic Responses request. No replacement is selected by this documentation update.
+Use the OpenAI Responses API with configurable `OPENAI_MODEL=gpt-6.1-terra` as the approved initial model. The user confirmed Terra as the replacement for retired GPT-5 mini; that model-selection decision is resolved. The [official Terra model reference](https://developers.openai.com/api/docs/models/gpt-6.1-terra) documents Responses and structured-output support. Verify account access and the installed SDK's supported parameters with one tiny synthetic request during integration; no live call has been made yet.
+
+Benchmark Terra request latency and end-to-end time-to-warning on representative masked Hindi/English/Hinglish context, using the definitions in Stage 05. Record reasoning settings, schema overhead, output limits, token usage/cost, and failed attempts. Treat performance as unmeasured until observed; preserve the existing meaningful-update gate and conversational limits.
 
 Use the [Responses structured-output guide](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses): the Python SDK supports `responses.parse` with a Pydantic text schema; the REST contract uses `text.format` with strict JSON Schema. Handle refusal, incomplete output, timeout, rate limit, and service errors independently of valid decisions. Do not copy Chat Completions-only response-format syntax or assume every optional parameter works with the selected model.
 
@@ -62,7 +64,7 @@ Mock external services in automated tests. Verify stable-partial gating and revi
 
 - [ ] Masked bounded context is correct across segments, revisions, and reconnects.
 - [ ] Meaningful updates trigger reasoning without one request per partial.
-- [ ] Approved available model is verified through Responses with strict structured parsing.
+- [ ] Approved Terra model is verified on the account through Responses with strict structured parsing and measured latency.
 - [ ] Output includes risk, indicators, explanation, approved action, and required final category.
 - [ ] Follow-up cap, safety rules, error separation, preferred language, and stale-response rejection pass.
 

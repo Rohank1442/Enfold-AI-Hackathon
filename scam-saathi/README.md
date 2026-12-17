@@ -2,7 +2,7 @@
 
 Status: Stage 01 frontend implemented and locally checked on 17 December 2026. React/Vite provides Hindi/English selection, localised mobile screens, and browser speech controls. FastAPI serves the production build and health route. Real Android speech, enlarged-text phone layout, and HTTPS access remain unverified. Microphone recording, transcription, and GPT assessment are not implemented. This folder is the project root; do not create another project inside it.
 
-The pending implementation plan now uses consent-based Sarvam streaming STT and OpenAI Responses reasoning. Only Markdown documentation has been migrated; the existing configuration/template still targets the obsolete local providers. See the product guide's [code migration inventory](docs/PRODUCT_AND_ARCHITECTURE.md#existing-code-to-migrate-after-approval) before coding.
+The pending implementation plan uses consent-based Sarvam streaming STT and OpenAI Responses reasoning. Backend settings and the secret-free template now default to `STT_MODEL=saaras:v4` and `OPENAI_MODEL=gpt-6.1-terra`. This configuration migration does not implement provider connections. See the product guide's [code migration inventory](docs/PRODUCT_AND_ARCHITECTURE.md#existing-code-to-migrate-after-approval) for remaining work.
 
 Build Part A of the EnfoldAI Voice Track: an older adult describes a suspicious message or call, receives at most two necessary follow-up questions, and hears a verdict, reason, and next action in Hindi or English.
 
@@ -32,7 +32,7 @@ The original 180-minute build split is historical. Recalculate pending work agai
 - FastAPI serves the React/Vite build from the same origin. Vite is used for frontend development and builds into `app/static`.
 - Sarvam Saaras v4 is the only planned STT implementation, conditional on hackathon permission for external APIs. Stream through FastAPI with automatic Hindi/English/Hinglish recognition and partial/final transcripts. A small Strategy interface allows future providers; local inference/downloads/tuning are outside current scope.
 - Use the OpenAI Responses API with masked conversation context and structured risk, indicators, explanation, and recommended action. Trigger on meaningful revisions rather than every partial; reply in the chosen Hindi/English language. Keys stay on the backend.
-- Requested `OPENAI_MODEL=gpt-5-mini` remains recorded, but live reasoning is blocked by its documented retirement. The product guide's [API verification](docs/PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) records sources and the required model decision; no replacement has been selected or verified.
+- Use configurable `OPENAI_MODEL=gpt-6.1-terra` as the initial reasoning model through Responses. The user approved it as the replacement for retired GPT-5 mini. [Official model support](docs/PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) is documented; account access and measured latency remain to be verified during integration.
 - Obtain explicit provider-processing consent before audio transmission; mask sensitive transcript values before GPT and avoid raw-content persistence.
 - Browser speech synthesis initially; verify a usable Hindi and English voice on the phone.
 - No database, accounts, stored recordings, or persistent conversation-content logs.
@@ -57,7 +57,7 @@ With Python 3.11 installed, create the backend environment and install dependenc
 
 The app page is served at `http://127.0.0.1:8000/`; basic readiness is at `/api/health`. Python 3.11.9 is already installed at the explicit path above; the `py` launcher does not discover it in this environment. On another machine, use your Python 3.11 executable path or `py -3.11` if supported. Run one backend worker.
 
-The local `.env` is ignored. Current Stage 00 code permits empty credentials; if an OpenAI key is set, its model setting must also be set. No external API call is performed by this scaffold. The revised configuration contract is in [Stage 00](docs/00_SETUP.md#planned-backend-configuration). Do not copy its new Sarvam settings into the existing code expecting them to work: `app/config.py` and `.env.example` await implementation approval. Keep keys backend-only and never use `VITE_` secret variables.
+The local `.env` is ignored. Configuration permits empty credentials for setup-only mode, and each provider key can be supplied independently. Missing/blank model entries use the selected defaults; an explicit `OPENAI_MODEL` overrides Terra. `STT_PROVIDER` accepts only `sarvam`, and its currently selected model is `saaras:v4`. The two model entries in local `.env` have been updated without changing other entries. No external API call is performed by this scaffold. See [backend configuration](docs/00_SETUP.md#backend-configuration). Keep keys backend-only and never use `VITE_` secret variables.
 
 `npm run dev` starts Vite for development and proxies `/api` to FastAPI on port 8000. Use the built frontend served by FastAPI for the future phone journey.
 
@@ -72,6 +72,8 @@ Environment: Windows, Python 3.11.9, Node 22.22.2, npm 10.9.7. Installed direct 
 ```
 
 Previously observed: six configuration tests passed; Uvicorn started successfully; real HTTP requests returned 200 for the health route, React document, JS/CSS assets, and OpenAPI schema. The smoke script uses temporary port 8001 and stops its server. The health response reports assessment/transcription availability as false. `pip check` passed and `npm run build` succeeded. Git ignores `.env`, `.venv`, dependencies, generated assets, models, and recordings. These results describe the completed scaffold, including its old configuration assertions; they do not validate Sarvam or the revised pipeline.
+
+After the approved configuration migration, updated tests cover model defaults/overrides, independent optional keys, blank-value fallback, rejection of obsolete providers, both keys excluded from diagnostic representations, environment precedence, numeric limits, and the secret-free template. The HTTP smoke check and `pip check` passed again. Provider availability flags remain false; real Terra latency/usage will be measured during integration.
 
 Phone HTTPS method: Cloudflare Quick Tunnel to the local FastAPI server. See [Stage 00 phone HTTPS setup](docs/00_SETUP.md#phone-https-method). The tunnel executable is not installed and no public URL or phone check has been verified.
 
@@ -90,7 +92,7 @@ Run `npm test` for the 15 frontend tests, then `npm run build`. The tests use No
 - [x] 00 Local setup and verification complete; phone HTTPS procedure selected (not exercised).
 - [ ] 01 Frontend implemented and locally checked; actual Android voices and enlarged-text checks pending.
 - [ ] 02 External STT permitted, consent-based Sarvam stream and Hindi/English/Hinglish transcription tested.
-- [ ] 03 Context/masking/gating tested; model availability resolved and Responses reasoning checked.
+- [ ] 03 Context/masking/gating tested; approved Terra account access, Responses reasoning, and latency checked.
 - [ ] 04 Real-time warnings and multilingual browser speech work on the phone.
 - [ ] 05 End-to-end latency/quality/costs measured, required cases tested, and repo submitted.
 

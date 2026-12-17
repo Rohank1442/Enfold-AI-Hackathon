@@ -25,7 +25,7 @@ Extend these cases with streamed revisions: an early 'share OTP' hypothesis corr
 
 ## Required checks
 
-- Recorded hackathon permission for external STT and successful account/model access checks. The requested GPT model's retirement must be resolved before live reasoning tests.
+- Recorded hackathon permission for external STT and successful account access checks for selected `saaras:v4` and approved `gpt-6.1-terra` before live provider tests.
 - Real phone HTTPS/WSS; automatic Hindi, English, and Hinglish recognition, with Hindi/English output following preference independently.
 - Consent before microphone/provider use; decline/withdrawal stops transmission, and only masked text reaches GPT. Cover partial-boundary redaction and Devanagari/spoken numbers.
 - No more than two follow-up questions for any check; questions not compulsory for clear cases.
@@ -70,7 +70,7 @@ The final README must include:
 
 1. What the working app does and which part is implemented.
 2. Exact tested Python version, dependency install commands, and run command.
-3. A migrated secret-free `.env.example` for `SARVAM_API_KEY`, `OPENAI_API_KEY`, `STT_MODEL`, and `OPENAI_MODEL`; how model availability was resolved and verified.
+3. The secret-free `.env.example` for `SARVAM_API_KEY`, `OPENAI_API_KEY`, `STT_MODEL=saaras:v4`, and `OPENAI_MODEL=gpt-6.1-terra`; actual account verification and Terra latency results, not just configured values.
 4. Sarvam model/Realtime settings, Strategy boundary, account/billing requirements, external-API hackathon permission, and API limits. Local strategies remain future work.
 5. Browser PCM capture/resampling requirements, supported audio settings, and tested Windows/deployment setup; no local ASR installation steps.
 6. How to open the app on a real phone over HTTPS, not a laptop-only localhost URL.

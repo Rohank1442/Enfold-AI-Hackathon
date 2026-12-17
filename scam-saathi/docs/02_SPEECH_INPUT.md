@@ -61,4 +61,4 @@ Repeat with natural pauses, late negation, corrections, and code-switches. First
 - [ ] Only Sarvam is implemented behind the STT Strategy; credentials and provider frames remain backend-only.
 - [ ] Recognition/latency/cost evidence is recorded using Stage 05 definitions; no raw audio retained by the app.
 
-Next: [Stage 03](03_GPT_REASONING.md), first context management, then GPT reasoning after resolving model availability. Suggested user-run commit: `feat: add consent-based Sarvam streaming STT`.
+Next: [Stage 03](03_GPT_REASONING.md), first context management, then reasoning with the approved Terra model after account-access verification. Suggested user-run commit: `feat: add consent-based Sarvam streaming STT`.
