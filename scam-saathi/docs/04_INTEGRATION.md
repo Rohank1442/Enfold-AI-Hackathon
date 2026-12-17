@@ -2,6 +2,14 @@
 
 Purpose: connect the streaming pipeline to calm visual warnings and browser text-to-speech on Android Chrome. Prerequisite: Stage 02 streaming/transcription tests, Stage 03 context/reasoning checks, resolved API gates, and fresh implementation approval. Reuse completed Stage 01 localisation and speech controls.
 
+## Implemented spoken-result scope
+
+The user approved this scoped Stage 04 work while OpenAI billing was being resolved: speak validated final results and follow-up questions, replay/stop controls, and microphone/speech separation. `src/decisionSpeech.js` composes the same visible verdict/reason/question with the reviewed local action template; urgent financial-loss guidance comes first and is spoken once. `StreamPanel` uses the existing preferred-language speech controller and automatically speaks each committed decision ID once. Replaying makes no new model request. Duplicate assessment IDs are ignored by the stream controller. Follow-up recording requires a deliberate tap after speech stops; Stop sound remains available. Capture is already stopped/flushed before the backend assessment arrives. Cancel, new check, language change, backgrounding, and unmount stop speech and capture. Missing voice/blocked playback keeps visible guidance and an explicit replay control, without substituting English for Hindi.
+
+Verification: 32 frontend tests and 40 Python tests pass, production build succeeds. Added checks cover bilingual composition, trusted action selection, urgent-action ordering, unknown/partial rejection, and duplicate decision delivery; existing tests cover speech lifecycle, stale callbacks, missing voices, capture shutdown, and same-socket follow-ups. These are automated/mock checks, not observed Android speech or an observed complete live assessment journey. OpenAI's most recent check still returned credit_balance_exhausted. Current scope does not claim the full checklist below is complete.
+
+Remaining: provisional warnings during meaningful partial updates, warning corrections, actual Hindi/English/Hinglish phone journeys, audible speech quality and timing, HTTPS/WSS phone acceptance, and end-to-end latency/cost measurements. Reasoning currently runs after Done and finalisation; do not describe it as a warning emitted while the user is still speaking. The transport intentionally starts a new check after a disconnected socket rather than promising server-context resumption.
+
 ## Implement and exercise
 
 1. Reuse Stage 02's React capture, FastAPI application WebSocket, and Sarvam strategy. WebSocket upgrades are enabled in the Vite proxy. Verify HTTPS/WSS on the actual phone. The frontend never connects directly to Sarvam/OpenAI or receives their keys. Keep transport, context management, and assessment responsibilities separate.
