@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.config import Settings, load_settings
+from app.assessment import ResponsesReasoner
+from app.conversation import Reasoner
 from app.speech.sarvam_provider import SarvamStreamingSTT
 from app.streaming import ProviderFactory, StreamGate, serve_stream
 
@@ -26,7 +28,7 @@ class HealthResponse(BaseModel):
     transcription_configured: bool
 
 
-def create_app(settings: Settings | None = None, provider_factory: ProviderFactory = SarvamStreamingSTT) -> FastAPI:
+def create_app(settings: Settings | None = None, provider_factory: ProviderFactory = SarvamStreamingSTT, reasoner: Reasoner | None = None) -> FastAPI:
     """Create routes and static assets for the minimal backend skeleton."""
     settings = settings or load_settings()
     application = FastAPI(title="Scam Saathi", version="0.1.0")
@@ -43,7 +45,7 @@ def create_app(settings: Settings | None = None, provider_factory: ProviderFacto
     @application.websocket("/api/stream")
     async def stream(socket: WebSocket) -> None:
         """Delegate one consent-checked stream to the STT application service."""
-        await serve_stream(socket, settings, provider_factory, gate)
+        await serve_stream(socket, settings, provider_factory, gate, reasoner or ResponsesReasoner(settings))
 
     if STATIC_DIR.exists():
         assets_dir = STATIC_DIR / "assets"

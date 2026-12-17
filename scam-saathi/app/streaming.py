@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from app.config import Settings
 from app.privacy import mask_transcript
+from app.conversation import Conversation, Reasoner
+from app.assessment import AssessmentError
 from app.speech.base import STTError, STTEvent, StreamingSTT
 
 ProviderFactory = Callable[[Settings], StreamingSTT]
@@ -29,6 +31,7 @@ class StartMessage(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     type: Literal["start"]
     consent: Literal[True]
+    reasoning_consent: bool = False
     language: Literal["hi-IN", "en-IN"]
     generation: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     sample_rate: Literal[16000]
@@ -159,11 +162,12 @@ async def report_error(socket: WebSocket, code: str) -> None:
         pass
 
 
-async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMessage, settings: Settings) -> None:
+async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMessage, settings: Settings, conversation: Conversation | None = None, reasoner: Reasoner | None = None) -> None:
     """Run audio sending, transcript receiving, and final-drain supervision together."""
     budget = AudioBudget(settings)
     tracker = TranscriptTracker(str(uuid4()), start.generation)
     stopped = asyncio.Event()
+    transcribed = asyncio.Event()
     stopped_at: float | None = None
     first_partial: float | None = None
 
@@ -204,6 +208,18 @@ async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMe
                 if not stopped.is_set():
                     raise STTError("network")
                 tracker.check_complete()
+                transcribed.set()
+                if conversation is not None:
+                    await send_event(socket, {"type": "assessing", "generation": start.generation})
+                    try:
+                        async with asyncio.timeout(15):
+                            decision = await conversation.assess_turn(reasoner)
+                    except AssessmentError as error:
+                        raise STTError(f"reasoning_{error}") from None
+                    if decision is None:
+                        raise STTError("reasoning_invalid_response")
+                    await send_event(socket, {"type": "assessment", "generation": start.generation, **decision})
+                    return
                 await send_event(socket, {
                     "type": "complete", "generation": start.generation,
                     "sent_audio_seconds": round(budget.bytes / SAMPLE_BYTES_PER_SECOND, 3),
@@ -214,6 +230,8 @@ async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMe
                 return
             outgoing = tracker.apply(event)
             if outgoing:
+                if conversation is not None:
+                    conversation.update(outgoing["segment_id"], outgoing["revision"], outgoing["text"], event.kind == "final")
                 if event.kind == "partial" and first_partial is None and budget.started is not None and event.text.strip():
                     first_partial = round((time.monotonic() - budget.started) * 1000)
                 await send_event(socket, outgoing)
@@ -221,13 +239,17 @@ async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMe
     async def drain_deadline() -> None:
         """Time out the receiver even if no further provider events arrive after Done."""
         await stopped.wait()
-        await asyncio.sleep(DRAIN_TIMEOUT)
-        raise STTError("final_timeout")
+        try:
+            async with asyncio.timeout(DRAIN_TIMEOUT):
+                await transcribed.wait()
+        except TimeoutError:
+            raise STTError("final_timeout") from None
+        await asyncio.Future()  # Reasoning has its own deadline; keep cancellation supervision alive.
 
     await send_event(socket, {"type": "ready", "generation": start.generation, "session_id": tracker.session_id, "max_audio_seconds": settings.max_audio_seconds})
     tasks = [asyncio.create_task(job()) for job in (receive_audio, receive_transcripts, drain_deadline)]
     try:
-        async with asyncio.timeout(settings.max_audio_seconds + 20):
+        async with asyncio.timeout(settings.max_audio_seconds + 40):
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             # Inspect all completed tasks; a simultaneous disconnect must not look successful.
             for task in done:
@@ -238,7 +260,7 @@ async def relay_stream(socket: WebSocket, provider: StreamingSTT, start: StartMe
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-async def serve_stream(socket: WebSocket, settings: Settings, factory: ProviderFactory, gate: StreamGate) -> None:
+async def serve_stream(socket: WebSocket, settings: Settings, factory: ProviderFactory, gate: StreamGate, reasoner: Reasoner | None = None) -> None:
     """Enforce Origin, admission, explicit consent, and cleanup around one STT stream."""
     if socket.headers.get("origin") not in settings.app_origins:
         await socket.close(code=1008)
@@ -246,24 +268,35 @@ async def serve_stream(socket: WebSocket, settings: Settings, factory: ProviderF
     await socket.accept()
     admitted = gate.acquire()
     provider: StreamingSTT | None = None
+    conversation: Conversation | None = None
     try:
         if not admitted:
             raise STTError("busy")
-        async with asyncio.timeout(5):
-            message = await socket.receive()
-        raw = message.get("text", "")
-        if message["type"] == "websocket.disconnect":
-            return
-        if not raw or len(raw) > 2048:
-            raise STTError("consent")
-        try:
-            start = StartMessage.model_validate_json(raw)
-        except (ValidationError, ValueError):
-            raise STTError("consent") from None
-        # The strategy is constructed only after a valid consent/format handshake.
-        provider = factory(settings)
-        await provider.open()
-        await relay_stream(socket, provider, start, settings)
+        for turn in range(3):
+            async with asyncio.timeout(5 if turn == 0 else min(120, settings.session_ttl_seconds)):
+                message = await socket.receive()
+            raw = message.get("text", "")
+            if message["type"] == "websocket.disconnect":
+                return
+            if not raw or len(raw) > 2048:
+                raise STTError("consent")
+            try:
+                start = StartMessage.model_validate_json(raw)
+            except (ValidationError, ValueError):
+                raise STTError("consent") from None
+            if turn == 0 and start.reasoning_consent:
+                if reasoner is None:
+                    raise STTError("reasoning_not_configured")
+                conversation = Conversation(start.language, True, settings.session_ttl_seconds)
+            if conversation is not None and (not start.reasoning_consent or start.language != conversation.language):
+                raise STTError("consent")
+            provider = factory(settings)
+            await provider.open()
+            await relay_stream(socket, provider, start, settings, conversation, reasoner)
+            await provider.close()
+            provider = None
+            if conversation is None or conversation.completed:
+                break
     except STTError as error:
         if error.code != "cancelled":
             await report_error(socket, error.code)
@@ -275,6 +308,8 @@ async def serve_stream(socket: WebSocket, settings: Settings, factory: ProviderF
         # Do not forward exception text: provider diagnostics may contain private data.
         await report_error(socket, "network")
     finally:
+        if conversation is not None:
+            conversation.close()
         if provider is not None:
             try:
                 await provider.close()
