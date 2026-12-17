@@ -4,6 +4,7 @@ import { copy, readLanguage, saveLanguage } from "../i18n.js";
 import { flowReducer, initialFlow } from "../flow.js";
 import useSpeech from "../hooks/useSpeech.js";
 import Icon from "./Icon.jsx";
+import StreamPanel from "./StreamPanel.jsx";
 
 const PREVIEW_AVAILABLE = import.meta.env.DEV && new URLSearchParams(window.location.search).get("preview") === "1";
 
@@ -48,7 +49,8 @@ export default function App() {
 
   /** Play reviewed copy and label synthetic examples in spoken audio too. */
   function hearMessage() {
-    speech.speak(message ? `${text.preview.spokenNotice} ${message}` : text.speakerPhrase, flow.language);
+    const content = flow.screen === "capture" ? text.stream.consentSpeech : message ? `${text.preview.spokenNotice} ${message}` : text.speakerPhrase;
+    speech.speak(content, flow.language);
   }
 
   /** Advance the manual demo without capturing audio or calling an API. */
@@ -60,7 +62,7 @@ export default function App() {
     if (nextMessage) speech.speak(`${text.preview.spokenNotice} ${nextMessage}`, flow.language);
   }
 
-  const titles = { ready: text.home, listening: text.listening, transcribing: text.transcribing, assessing: text.assessing, "follow-up": text.followUp, result: text.result, error: text.preview.errorTitle };
+  const titles = { ready: text.home, capture: text.home, listening: text.listening, transcribing: text.transcribing, assessing: text.assessing, "follow-up": text.followUp, result: text.result, error: text.preview.errorTitle };
 
   return (
     <div className="app-shell">
@@ -88,8 +90,9 @@ export default function App() {
               <h2 id="speaker-title">{text.speakerTitle}</h2><p>{text.speakerHint}</p>
               <button className="primary" onClick={hearMessage}><Icon name="speaker" />{text.speakerCheck}</button>
             </section>
-            <button className="secondary" disabled={!flow.preview || busy} aria-describedby="stage-note" onClick={nextPreview}><Icon name="microphone" />{text.microphone}</button>
+            <button className="secondary" disabled={busy} aria-describedby="stage-note" onClick={flow.preview ? nextPreview : () => navigate("OPEN_CAPTURE")}><Icon name="microphone" />{text.microphone}</button>
           </>}
+          {flow.screen === "capture" && <StreamPanel language={flow.language} text={text} onExit={() => navigate("RESET")} onHearConsent={hearMessage} onStopSpeech={speech.cancel} />}
           {flow.screen === "listening" && <div className="flow-content"><span className="listening-mark" aria-hidden="true"><Icon name="microphone" /></span><button className="primary" onClick={nextPreview}>{text.done}</button></div>}
           {["transcribing", "assessing"].includes(flow.screen) && <div className="flow-content"><p>{text.preview.notice}</p><button className="primary" onClick={nextPreview}>{text.preview.next}</button></div>}
           {flow.screen === "follow-up" && <div className="flow-content"><p className="question">{text.preview.question}</p><button className="primary" disabled={busy} onClick={nextPreview}><Icon name="microphone" />{text.answer}</button><button className="secondary" onClick={hearMessage}><Icon name="speaker" />{text.hearQuestion}</button></div>}
@@ -103,7 +106,7 @@ export default function App() {
           {flow.preview && flow.screen !== "ready" && <button className="quiet" onClick={() => navigate("RESET")}>{text.cancel}</button>}
           <p className="stage-note" id="stage-note">{text.stageNotice}</p>
           {storageFailed && <p className="error-note" role="alert">{text.storageWarning}</p>}
-          {PREVIEW_AVAILABLE && <div className="preview-tools">{!flow.preview ? <button className="quiet" onClick={() => navigate("OPEN_PREVIEW")}>{text.preview.open}</button> : <button className="quiet" onClick={() => navigate("PREVIEW_ERROR")}>{text.preview.showError}</button>}</div>}
+          {PREVIEW_AVAILABLE && flow.screen !== "capture" && <div className="preview-tools">{!flow.preview ? <button className="quiet" onClick={() => navigate("OPEN_PREVIEW")}>{text.preview.open}</button> : <button className="quiet" onClick={() => navigate("PREVIEW_ERROR")}>{text.preview.showError}</button>}</div>}
         </>}
       </main>
       <footer><Icon name="shield" /><p>{isLanguage ? <><span lang="hi">{copy["hi-IN"].privacy}</span><br /><span lang="en">{copy["en-IN"].privacy}</span></> : text.privacy}</p></footer>

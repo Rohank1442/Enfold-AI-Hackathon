@@ -34,6 +34,10 @@ test("normal flow cannot show synthetic listening, errors, or results", () => {
   assert.equal(flowReducer(state, { type: "NEXT_PREVIEW" }), state);
   assert.equal(flowReducer(state, { type: "PREVIEW_ERROR" }), state);
   assert.equal(flowReducer(state, { type: "SELECT_LANGUAGE", language: "invalid" }), state);
+  const capture = flowReducer(state, { type: "OPEN_CAPTURE" });
+  assert.equal(capture.screen, "capture");
+  assert.equal(capture.preview, false);
+  assert.equal(flowReducer(capture, { type: "CHANGE_LANGUAGE" }).screen, "language");
 });
 
 test("manual preview traverses every screen without compulsory extra questions", () => {

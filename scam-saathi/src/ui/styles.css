@@ -53,6 +53,12 @@ footer p { margin: 0; }
 .question { font-size: 1.15rem; }
 .verdict { background: #fff2e8; border-left: 4px solid #a54d1a; color: #713514; font-size: 1.35rem; font-weight: 750; padding: 18px; }
 .flow-content p { margin-bottom: 0; }
+.stream-panel { display: flex; flex-direction: column; gap: 16px; }
+.stream-panel p { margin-bottom: 0; }
+.privacy-note, .caption-label { font-size: .85rem; color: #536559; }
+.captions { display: grid; gap: 16px; margin-block: 12px; }
+.caption-final, .caption-partial { padding: 16px; border-radius: 12px; background: #f2f6f0; border-left: 4px solid #174f42; }
+.caption-partial { background: #fff9ee; border-left: 4px dashed #986b22; }
 @media (max-width: 420px) {
   .site-header { padding: 20px 0; }
   .main-card { border-radius: 20px; padding: 24px 20px; }

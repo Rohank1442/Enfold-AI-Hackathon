@@ -15,6 +15,8 @@ export function flowReducer(state, action) {
       return { ...initialFlow(state.language), screen: "language" };
     case "RESET":
       return { ...initialFlow(state.language), preview: state.preview };
+    case "OPEN_CAPTURE":
+      return state.language && !state.preview ? { ...initialFlow(state.language), screen: "capture" } : state;
     case "OPEN_PREVIEW":
       return state.language ? { ...initialFlow(state.language), preview: true } : state;
     case "EXIT_PREVIEW":
