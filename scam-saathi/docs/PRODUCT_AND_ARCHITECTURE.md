@@ -160,3 +160,9 @@ Consent, basic caption masking, STT strategy, and streaming now exist. Masking i
 - [Available browser voices](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices)
 
 Read current primary documentation when implementation needs exact SDK syntax. Pin dependency versions after a working install, not by inventing version numbers in this plan.
+
+## Latest implementation evidence
+
+Stage 02 real Sarvam English streaming through FastAPI passed after private key/model field correction; multilingual and phone gates remain open. Stage 03 context/Responses/actions modules now exist as a tested backend foundation. They are not connected to the microphone flow: consent must first include OpenAI processing, masking needs broader coverage, and session/cancellation integration remains pending. OpenAI account check returned HTTP 429 credit_balance_exhausted. Earlier planned-module/account-access statements describe the pre-integration plan; current details are in Stages 02 and 03. No Stage 04 work was done.
+
+Stage 03 consent/transport follow-on is now implemented after separate approval: strict reasoning_consent opt-in on WS /api/stream, assessing/assessment events after Done and finalisation, socket-scoped context, up to two follow-up turns, and cancellation-safe reasoning. No new HTTP endpoint or persistent session registry was added. React renders questions/results without automatic speech; Stage 04 remains separate. Earlier notes about no microphone connection are superseded by this update. Live reasoning remains unverified pending account credit.

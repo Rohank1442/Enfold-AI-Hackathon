@@ -39,17 +39,18 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
   }
 
   /** Invalidate callbacks before closing browser resources. */
-  function release() {
+  function release(keepSocket = false) {
     epoch += 1;
     unschedule(timer);
     abort?.abort();
     abort = null;
     if (socket) {
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
-      socket.close();
+      if (!keepSocket) socket.close();
     }
     const resource = audio;
-    socket = audio = null;
+    if (!keepSocket) socket = null;
+    audio = null;
     resource?.close().catch(() => {});
   }
 
@@ -77,9 +78,10 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
   }
 
   /** Require explicit consent before permission prompts or any WebSocket connection. */
-  async function start(language, consent) {
-    if (disposed || !validLanguage(language) || consent !== true || !["consent", "error"].includes(state.status)) return;
-    release();
+  async function start(language, consent, reasoningConsent = false) {
+    if (disposed || !validLanguage(language) || consent !== true || !["consent", "error", "follow_up"].includes(state.status)) return;
+    const continuing = state.status === "follow_up" && socket?.readyState === 1;
+    release(continuing);
     const current = epoch;
     abort = new AbortController();
     generation = makeId();
@@ -114,10 +116,10 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
       if (current !== epoch) { await resource.close(); return; }
       audio = resource;
       const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocketClass(`${protocol}//${location.host}/api/stream`);
+      if (!continuing) socket = new WebSocketClass(`${protocol}//${location.host}/api/stream`);
       socket.onopen = () => {
         if (current !== epoch) return;
-        socket.send(JSON.stringify({ type: "start", consent: true, language, generation, sample_rate: 16000, encoding: "pcm_s16le" }));
+        socket.send(JSON.stringify({ type: "start", consent: true, ...(reasoningConsent ? { reasoning_consent: true } : {}), language, generation, sample_rate: 16000, encoding: "pcm_s16le" }));
       };
       socket.onmessage = (message) => {
         if (current !== epoch) return;
@@ -137,6 +139,20 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
             if (!session || event.session_id !== session) return;
             if (event.type === "transcript.partial" && firstPartial === null && firstSent !== null && event.text?.trim()) firstPartial = Math.round(now() - firstSent);
             publish({ segments: updateSegments(state.segments, event) });
+          } else if (event.type === "assessing") {
+            if (state.status !== "finalizing") throw new Error("protocol");
+            unschedule(timer);
+            timer = schedule(() => fail("reasoning_timeout"), 18000);
+            publish({ status: "assessing" });
+          } else if (event.type === "assessment") {
+            if (state.status !== "assessing" || !["follow_up", "result"].includes(event.kind)
+              || typeof event.explanation !== "string" || event.explanation.length > 350
+              || !["STOP_CONTACT", "AVOID_LINK_VERIFY_BANK", "VERIFY_INDEPENDENTLY", "NO_ACTION_REQUESTED", "URGENT_FINANCIAL_LOSS"].includes(event.recommended_action)
+              || (event.kind === "result" && !["scam", "looks_safe", "not_sure"].includes(event.verdict))
+              || (event.kind === "follow_up" && (typeof event.question !== "string" || event.question.length > 180))) throw new Error("protocol");
+            if (event.kind === "result") release();
+            else { unschedule(timer); timer = schedule(() => fail("reasoning_expired"), 115000); }
+            publish({ status: event.kind, decision: event });
           } else if (event.type === "complete") {
             if (state.status !== "finalizing" || !state.segments.some((segment) => segment.session_id === session && segment.final)) throw new Error("protocol");
             release();
@@ -148,6 +164,7 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
       };
       socket.onerror = () => { if (current === epoch) fail("network"); };
       socket.onclose = () => { if (current === epoch) fail("network"); };
+      if (continuing) socket.onopen();
     } catch (error) {
       if (current === epoch) fail(["permission", "microphone", "unsupported"].includes(error.message) ? error.message : "capture");
     }
@@ -159,7 +176,7 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
       try { socket.send(JSON.stringify({ type: "cancel" })); } catch { /* Socket may already be gone. */ }
     }
     release();
-    publish({ status: "consent", segments: [], error: null, metrics: null });
+    publish({ status: "consent", segments: [], error: null, metrics: null, decision: null });
   }
 
   /** Silence callbacks and release microphone/socket resources on unmount. */

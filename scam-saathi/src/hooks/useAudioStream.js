@@ -25,7 +25,7 @@ export default function useAudioStream() {
   }, []);
 
   /** Start only after the user agrees to provider processing. */
-  function start(language) { controller.current?.start(language, true); }
+  function start(language) { controller.current?.start(language, true, true); }
   /** Stop capture and drain the final provider transcript. */
   function finish() { controller.current?.finish(); }
   /** Withdraw consent immediately and release resources. */

@@ -6,8 +6,8 @@ import Icon from "./Icon.jsx";
 export default function StreamPanel({ language, text, onExit, onHearConsent, onStopSpeech }) {
   const stream = useAudioStream();
   const labels = text.stream;
-  const active = ["connecting", "listening", "finalizing"].includes(stream.status);
-  const canRetry = !["auth", "quota", "provider_config", "not_configured"].includes(stream.error);
+  const active = ["connecting", "listening", "finalizing", "assessing", "follow_up"].includes(stream.status);
+  const canRetry = !stream.error?.startsWith("reasoning_") && !["auth", "quota", "provider_config", "not_configured"].includes(stream.error);
 
   /** Stop all app speech before opening the microphone permission flow. */
   function start() {
@@ -23,7 +23,7 @@ export default function StreamPanel({ language, text, onExit, onHearConsent, onS
 
   return (
     <section className="stream-panel" aria-labelledby="stream-heading">
-      <h2 id="stream-heading" aria-live="polite">{labels[stream.status === "error" ? "errorTitle" : stream.status === "consent" ? "consentTitle" : stream.status]}</h2>
+      <h2 id="stream-heading" aria-live="polite">{stream.status === "follow_up" ? text.followUp : text[stream.status] ?? labels[stream.status === "error" ? "errorTitle" : stream.status === "consent" ? "consentTitle" : stream.status]}</h2>
       {stream.status === "consent" && <>
         <p>{labels.consentText}</p>
         <p className="privacy-note">{labels.retention}</p>
@@ -33,8 +33,15 @@ export default function StreamPanel({ language, text, onExit, onHearConsent, onS
       </>}
       {stream.status === "listening" && <button className="primary" onClick={stream.finish}>{text.done}</button>}
       {stream.status === "error" && <div className="error-note" role="alert">
-        <p>{labels.errors[stream.error] ?? labels.errors.network}</p>
+        <p>{labels.errors[stream.error] ?? (stream.error?.startsWith("reasoning_") ? labels.reasoningError : labels.errors.network)}</p>
         {canRetry && <button className="secondary" onClick={start}>{labels.retry}</button>}
+      </div>}
+      {stream.decision && ["follow_up", "result"].includes(stream.status) && <div role="status">
+        {stream.status === "result" && <h3>{text.verdicts[stream.decision.verdict]}</h3>}
+        <p>{stream.decision.explanation}</p>
+        <p>{text.actions[stream.decision.recommended_action]}</p>
+        {stream.status === "follow_up" && <><p>{stream.decision.question}</p><button className="primary" onClick={start}>{text.answer}</button></>}
+        {stream.status === "result" && <button className="primary" onClick={exit}>{text.newCheck}</button>}
       </div>}
       {stream.segments.length > 0 && <div className="captions" aria-label={labels.final}>
         {stream.segments.map((segment) => <div className={segment.final ? "caption-final" : "caption-partial"} key={segment.segment_id}>
