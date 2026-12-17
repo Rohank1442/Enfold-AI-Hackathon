@@ -29,6 +29,7 @@ def verify_http() -> None:
         "assessment_configured": False,
         "assessment_available": False,
         "transcription_available": False,
+        "transcription_configured": False,
     }, health
     page = read_response("/").decode()
     assert "<title>Scam Saathi</title>" in page
@@ -36,15 +37,18 @@ def verify_http() -> None:
     assert len(assets) == 2
     for asset in assets:
         assert read_response(asset)
+    worklets = list((PROJECT_ROOT / "app" / "static" / "assets").glob("capture.worklet-*.js"))
+    assert len(worklets) == 1, "Build the Stage 02 audio worklet first."
+    assert b"registerProcessor" in read_response(f"/assets/{worklets[0].name}")
     schema = json.loads(read_response("/openapi.json"))
     assert set(schema["paths"]) == {"/", "/api/health"}
-    print("PASS: health, React document, JS/CSS assets, and Stage 00 route boundary")
+    print("PASS: health, React document, JS/CSS/worklet assets, and HTTP route boundary")
 
 
 def main() -> None:
     """Start an isolated server, run checks, and terminate it even on failure."""
     # Empty credentials keep this local check independent of API access.
-    environment = dict(os.environ, OPENAI_API_KEY="", OPENAI_MODEL="")
+    environment = dict(os.environ, SARVAM_API_KEY="", OPENAI_API_KEY="", STT_MODEL="saaras:v4", OPENAI_MODEL="gpt-6.1-terra")
     process = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8001"],
         cwd=PROJECT_ROOT,

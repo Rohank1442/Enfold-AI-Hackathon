@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -22,6 +23,8 @@ class Settings:
     max_audio_seconds: int
     max_upload_bytes: int
     session_ttl_seconds: int
+    app_origins: tuple[str, ...]
+    max_streams: int
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -45,6 +48,18 @@ def load_settings() -> Settings:
     stt_model = os.getenv("STT_MODEL", "").strip() or DEFAULT_STT_MODEL
     if stt_model != DEFAULT_STT_MODEL:
         raise ValueError("STT_MODEL must be 'saaras:v4' for the selected Realtime STT integration.")
+    origins = tuple(value.strip().rstrip("/") for value in os.getenv(
+        "APP_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5173,http://localhost:5173"
+    ).split(","))
+    for origin in origins:
+        parsed = urlsplit(origin)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc or parsed.path or parsed.query or parsed.fragment or parsed.username:
+            raise ValueError("APP_ORIGINS must contain HTTP(S) origins without credentials, paths, or wildcards.")
+        if "*" in origin:
+            raise ValueError("APP_ORIGINS must not contain wildcards.")
+    max_streams = _positive_int("MAX_STREAMS", 2)
+    if max_streams > 8:
+        raise ValueError("MAX_STREAMS must not exceed eight for this single-process build.")
     return Settings(
         sarvam_api_key=os.getenv("SARVAM_API_KEY", "").strip(),
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
@@ -54,4 +69,6 @@ def load_settings() -> Settings:
         max_audio_seconds=_positive_int("MAX_AUDIO_SECONDS", 45),
         max_upload_bytes=_positive_int("MAX_UPLOAD_BYTES", 8 * 1024 * 1024),
         session_ttl_seconds=_positive_int("SESSION_TTL_SECONDS", 900),
+        app_origins=origins,
+        max_streams=max_streams,
     )

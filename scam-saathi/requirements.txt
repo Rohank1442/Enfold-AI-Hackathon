@@ -5,3 +5,4 @@ openai==3.72.0
 pydantic==2.14.4
 python-multipart==0.0.34
 python-dotenv==1.2.4
+websockets==17.4

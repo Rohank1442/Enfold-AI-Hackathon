@@ -1,14 +1,16 @@
-"""Assemble the Stage 00 FastAPI app and serve the built React landing page."""
+"""Assemble FastAPI's health, consent-bound STT stream, and React static build."""
 
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.config import load_settings
+from app.config import Settings, load_settings
+from app.speech.sarvam_provider import SarvamStreamingSTT
+from app.streaming import ProviderFactory, StreamGate, serve_stream
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = PROJECT_ROOT / "app" / "static"
@@ -21,19 +23,27 @@ class HealthResponse(BaseModel):
     assessment_configured: bool
     assessment_available: bool = False
     transcription_available: bool = False
+    transcription_configured: bool
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None, provider_factory: ProviderFactory = SarvamStreamingSTT) -> FastAPI:
     """Create routes and static assets for the minimal backend skeleton."""
-    settings = load_settings()
+    settings = settings or load_settings()
     application = FastAPI(title="Scam Saathi", version="0.1.0")
+    gate = StreamGate(settings.max_streams)
 
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         """Report basic service readiness without returning secrets or paths."""
         return HealthResponse(
-            assessment_configured=bool(settings.openai_api_key and settings.openai_model)
+            assessment_configured=bool(settings.openai_api_key and settings.openai_model),
+            transcription_configured=bool(settings.sarvam_api_key),
         )
+
+    @application.websocket("/api/stream")
+    async def stream(socket: WebSocket) -> None:
+        """Delegate one consent-checked stream to the STT application service."""
+        await serve_stream(socket, settings, provider_factory, gate)
 
     if STATIC_DIR.exists():
         assets_dir = STATIC_DIR / "assets"

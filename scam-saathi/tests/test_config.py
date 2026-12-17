@@ -73,6 +73,16 @@ class ConfigurationTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         load_settings()
 
+    def test_stream_origins_and_concurrency_are_bounded(self) -> None:
+        """Reject wildcard/path origins and excessive single-process provider concurrency."""
+        for origin in ("*", "https://*.invalid", "https://example.invalid/path", "https://example.invalid?token=value", ""):
+            with self.subTest(origin=origin), patch.dict(os.environ, {"APP_ORIGINS": origin}):
+                with self.assertRaisesRegex(ValueError, "APP_ORIGINS"):
+                    load_settings()
+        with patch.dict(os.environ, {"MAX_STREAMS": "9"}):
+            with self.assertRaisesRegex(ValueError, "MAX_STREAMS"):
+                load_settings()
+
     def test_provider_and_model_validation(self) -> None:
         """Reject obsolete providers and models unsupported by this configuration."""
         for provider in ("unknown", "vosk", "whisper", ""):
