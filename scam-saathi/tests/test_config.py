@@ -22,19 +22,48 @@ class ConfigurationTests(unittest.TestCase):
         self.addCleanup(self.dotenv.stop)
 
     def test_empty_credentials_allow_setup_only(self) -> None:
-        """Allow the skeleton without requiring unused API or model access."""
+        """Load the selected models without requiring unused provider credentials."""
         settings = load_settings()
         self.assertEqual(settings.openai_api_key, "")
-        self.assertEqual(settings.vosk_hi_model_path, "")
-        self.assertEqual(settings.vosk_en_model_path, "")
+        self.assertEqual(settings.sarvam_api_key, "")
+        self.assertEqual(settings.stt_provider, "sarvam")
+        self.assertEqual(settings.stt_model, "saaras:v4")
+        self.assertEqual(settings.openai_model, "gpt-6.1-terra")
 
-    def test_partial_credentials_fail_without_leaking_values(self) -> None:
-        """Require both credential fields and keep errors free of their contents."""
-        for variable in ("OPENAI_API_KEY", "OPENAI_MODEL"):
+    def test_provider_credentials_are_independent(self) -> None:
+        """Allow STT configuration without OpenAI credentials and vice versa."""
+        for variable in ("SARVAM_API_KEY", "OPENAI_API_KEY"):
             with self.subTest(variable=variable), patch.dict(os.environ, {variable: "synthetic-secret"}):
-                with self.assertRaisesRegex(ValueError, "Set both") as caught:
-                    load_settings()
-                self.assertNotIn("synthetic-secret", str(caught.exception))
+                settings = load_settings()
+                self.assertEqual(settings.openai_model, "gpt-6.1-terra")
+                self.assertEqual(settings.stt_model, "saaras:v4")
+                other_key = settings.openai_api_key if variable == "SARVAM_API_KEY" else settings.sarvam_api_key
+                self.assertEqual(other_key, "")
+
+    def test_blank_model_settings_use_defaults(self) -> None:
+        """Keep older blank model entries compatible with keyless setup."""
+        with patch.dict(os.environ, {"STT_MODEL": " ", "OPENAI_MODEL": ""}):
+            settings = load_settings()
+            self.assertEqual(settings.stt_model, "saaras:v4")
+            self.assertEqual(settings.openai_model, "gpt-6.1-terra")
+
+    def test_openai_model_is_configurable(self) -> None:
+        """Permit an explicit model override without making an API request."""
+        with patch.dict(os.environ, {"OPENAI_MODEL": "synthetic-model-override"}):
+            self.assertEqual(load_settings().openai_model, "synthetic-model-override")
+
+    def test_example_is_secret_free_and_loads_selected_models(self) -> None:
+        """Keep the published template compatible with the real settings loader."""
+        from dotenv import dotenv_values
+
+        template = dotenv_values(Path(__file__).resolve().parent.parent / ".env.example")
+        self.assertEqual(template["SARVAM_API_KEY"], "")
+        self.assertEqual(template["OPENAI_API_KEY"], "")
+        self.assertEqual(template["STT_MODEL"], "saaras:v4")
+        self.assertEqual(template["OPENAI_MODEL"], "gpt-6.1-terra")
+        with patch.dict(os.environ, template, clear=True):
+            self.assertEqual(load_settings().stt_provider, "sarvam")
+            self.assertEqual(load_settings().openai_model, template["OPENAI_MODEL"])
 
     def test_invalid_limits_fail(self) -> None:
         """Reject invalid limits before the backend starts accepting requests."""
@@ -44,18 +73,22 @@ class ConfigurationTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         load_settings()
 
-    def test_provider_validation_and_inactive_paths(self) -> None:
-        """Reject unknown providers while not requiring inactive model paths."""
-        with patch.dict(os.environ, {"STT_PROVIDER": "unknown"}):
-            with self.assertRaisesRegex(ValueError, "STT_PROVIDER"):
+    def test_provider_and_model_validation(self) -> None:
+        """Reject obsolete providers and models unsupported by this configuration."""
+        for provider in ("unknown", "vosk", "whisper", ""):
+            with self.subTest(provider=provider), patch.dict(os.environ, {"STT_PROVIDER": provider}):
+                with self.assertRaisesRegex(ValueError, "STT_PROVIDER"):
+                    load_settings()
+        with patch.dict(os.environ, {"STT_MODEL": "saaras:v3-realtime"}):
+            with self.assertRaisesRegex(ValueError, "STT_MODEL"):
                 load_settings()
-        with patch.dict(os.environ, {"STT_PROVIDER": "whisper"}):
-            self.assertEqual(load_settings().vosk_hi_model_path, "")
 
     def test_secret_is_redacted_from_settings_repr(self) -> None:
-        """Keep a synthetic API key out of diagnostic representations."""
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-secret", "OPENAI_MODEL": "test"}):
-            self.assertNotIn("synthetic-secret", repr(load_settings()))
+        """Keep both synthetic API keys out of diagnostic representations."""
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-openai-secret", "SARVAM_API_KEY": "synthetic-sarvam-secret"}):
+            settings_repr = repr(load_settings())
+            self.assertNotIn("synthetic-openai-secret", settings_repr)
+            self.assertNotIn("synthetic-sarvam-secret", settings_repr)
 
     def test_environment_overrides_dotenv(self) -> None:
         """Keep host-provided settings authoritative over local .env values."""

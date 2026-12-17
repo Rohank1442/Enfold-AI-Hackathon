@@ -6,17 +6,19 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+DEFAULT_STT_MODEL = "saaras:v4"
+DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
+
 
 @dataclass(frozen=True)
 class Settings:
     """Hold validated settings used by the backend."""
 
+    sarvam_api_key: str = field(repr=False)
     openai_api_key: str = field(repr=False)
     openai_model: str
     stt_provider: str
-    vosk_hi_model_path: str
-    vosk_en_model_path: str
-    whisper_model: str
+    stt_model: str
     max_audio_seconds: int
     max_upload_bytes: int
     session_ttl_seconds: int
@@ -35,22 +37,20 @@ def _positive_int(name: str, default: int) -> int:
 
 
 def load_settings() -> Settings:
-    """Load local .env values and validate Stage 00 configuration."""
+    """Load backend settings while allowing keyless setup before integration."""
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    model = os.getenv("OPENAI_MODEL", "").strip()
-    if bool(api_key) != bool(model):
-        raise ValueError("Set both OPENAI_API_KEY and OPENAI_MODEL, or leave both empty until Stage 03.")
-    provider = os.getenv("STT_PROVIDER", "vosk").strip().lower()
-    if provider not in {"vosk", "whisper"}:
-        raise ValueError("STT_PROVIDER must be either 'vosk' or 'whisper'.")
+    provider = os.getenv("STT_PROVIDER", "sarvam").strip().lower()
+    if provider != "sarvam":
+        raise ValueError("STT_PROVIDER must be 'sarvam'; local providers are not implemented.")
+    stt_model = os.getenv("STT_MODEL", "").strip() or DEFAULT_STT_MODEL
+    if stt_model != DEFAULT_STT_MODEL:
+        raise ValueError("STT_MODEL must be 'saaras:v4' for the selected Realtime STT integration.")
     return Settings(
-        openai_api_key=api_key,
-        openai_model=model,
+        sarvam_api_key=os.getenv("SARVAM_API_KEY", "").strip(),
+        openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+        openai_model=os.getenv("OPENAI_MODEL", "").strip() or DEFAULT_OPENAI_MODEL,
         stt_provider=provider,
-        vosk_hi_model_path=os.getenv("VOSK_HI_MODEL_PATH", "").strip(),
-        vosk_en_model_path=os.getenv("VOSK_EN_MODEL_PATH", "").strip(),
-        whisper_model=os.getenv("WHISPER_MODEL", "small").strip(),
+        stt_model=stt_model,
         max_audio_seconds=_positive_int("MAX_AUDIO_SECONDS", 45),
         max_upload_bytes=_positive_int("MAX_UPLOAD_BYTES", 8 * 1024 * 1024),
         session_ttl_seconds=_positive_int("SESSION_TTL_SECONDS", 900),
