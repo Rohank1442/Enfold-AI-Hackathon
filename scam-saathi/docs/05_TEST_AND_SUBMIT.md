@@ -25,7 +25,7 @@ Extend these cases with streamed revisions: an early 'share OTP' hypothesis corr
 
 ## Required checks
 
-- Recorded hackathon permission for external STT and successful account access checks for selected `saaras:v4` and approved `gpt-6.1-terra` before live provider tests.
+- User-confirmed external STT permission is recorded in Stage 02 (17 December 2026); still obtain successful account access checks for selected `saaras:v4` and approved `gpt-6.1-terra` before live provider tests.
 - Real phone HTTPS/WSS; automatic Hindi, English, and Hinglish recognition, with Hindi/English output following preference independently.
 - Consent before microphone/provider use; decline/withdrawal stops transmission, and only masked text reaches GPT. Cover partial-boundary redaction and Devanagari/spoken numbers.
 - No more than two follow-up questions for any check; questions not compulsory for clear cases.

@@ -1,8 +1,8 @@
 # Scam Saathi — implementation guide
 
-Status: Stage 01 frontend implemented and locally checked on 17 December 2026. React/Vite provides Hindi/English selection, localised mobile screens, and browser speech controls. FastAPI serves the production build and health route. Real Android speech, enlarged-text phone layout, and HTTPS access remain unverified. Microphone recording, transcription, and GPT assessment are not implemented. This folder is the project root; do not create another project inside it.
+Status: Stage 02 streaming implementation and local checks completed on 17 December 2026; live Sarvam and Android acceptance remain open. React/Vite provides localised consent, microphone PCM capture, and provisional/final redacted captions through FastAPI. Real recognition, phone HTTPS, and Android speech remain unverified. GPT assessment is not implemented. This folder is the project root; do not create another project inside it.
 
-The pending implementation plan uses consent-based Sarvam streaming STT and OpenAI Responses reasoning. Backend settings and the secret-free template now default to `STT_MODEL=saaras:v4` and `OPENAI_MODEL=gpt-6.1-terra`. This configuration migration does not implement provider connections. See the product guide's [code migration inventory](docs/PRODUCT_AND_ARCHITECTURE.md#existing-code-to-migrate-after-approval) for remaining work.
+The backend uses `STT_MODEL=saaras:v4`; future reasoning uses `OPENAI_MODEL=gpt-6.1-terra`. The user confirmed hackathon permission for external STT. See [Stage 02 evidence and live checks](docs/02_SPEECH_INPUT.md#implementation-and-verification) and the [implementation inventory](docs/PRODUCT_AND_ARCHITECTURE.md#existing-code-to-migrate-after-approval). No OpenAI requests are made in this stage.
 
 Build Part A of the EnfoldAI Voice Track: an older adult describes a suspicious message or call, receives at most two necessary follow-up questions, and hears a verdict, reason, and next action in Hindi or English.
 
@@ -30,7 +30,7 @@ The original 180-minute build split is historical. Recalculate pending work agai
 - Android Google Chrome mobile web app, opened over HTTPS.
 - First launch asks Hindi or English; remember the choice on the device. All app-generated text and speech follow it.
 - FastAPI serves the React/Vite build from the same origin. Vite is used for frontend development and builds into `app/static`.
-- Sarvam Saaras v4 is the only planned STT implementation, conditional on hackathon permission for external APIs. Stream through FastAPI with automatic Hindi/English/Hinglish recognition and partial/final transcripts. A small Strategy interface allows future providers; local inference/downloads/tuning are outside current scope.
+- Sarvam Saaras v4 is the sole implemented STT strategy, with hackathon permission confirmed. Stream through FastAPI with automatic input detection and partial/final transcripts. Actual Hindi/English/Hinglish quality is awaiting live tests. Local inference/downloads/tuning are outside current scope.
 - Use the OpenAI Responses API with masked conversation context and structured risk, indicators, explanation, and recommended action. Trigger on meaningful revisions rather than every partial; reply in the chosen Hindi/English language. Keys stay on the backend.
 - Use configurable `OPENAI_MODEL=gpt-6.1-terra` as the initial reasoning model through Responses. The user approved it as the replacement for retired GPT-5 mini. [Official model support](docs/PRODUCT_AND_ARCHITECTURE.md#verified-api-decisions) is documented; account access and measured latency remain to be verified during integration.
 - Obtain explicit provider-processing consent before audio transmission; mask sensitive transcript values before GPT and avoid raw-content persistence.
@@ -52,14 +52,14 @@ With Python 3.11 installed, create the backend environment and install dependenc
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe" -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements.lock.txt
-& .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --ws-max-size 4096 --ws-max-queue 8
 ```
 
 The app page is served at `http://127.0.0.1:8000/`; basic readiness is at `/api/health`. Python 3.11.9 is already installed at the explicit path above; the `py` launcher does not discover it in this environment. On another machine, use your Python 3.11 executable path or `py -3.11` if supported. Run one backend worker.
 
-The local `.env` is ignored. Configuration permits empty credentials for setup-only mode, and each provider key can be supplied independently. Missing/blank model entries use the selected defaults; an explicit `OPENAI_MODEL` overrides Terra. `STT_PROVIDER` accepts only `sarvam`, and its currently selected model is `saaras:v4`. The two model entries in local `.env` have been updated without changing other entries. No external API call is performed by this scaffold. See [backend configuration](docs/00_SETUP.md#backend-configuration). Keep keys backend-only and never use `VITE_` secret variables.
+The local `.env` is ignored. Supply `SARVAM_API_KEY` privately for live streaming; OpenAI credentials are independent and unused by Stage 02. Missing/blank model entries use the selected defaults; an explicit `OPENAI_MODEL` overrides Terra. `STT_PROVIDER` accepts only `sarvam`, with `STT_MODEL=saaras:v4`. Restart FastAPI after local changes. The agent has not modified the private file during Stage 02. See [backend configuration](docs/00_SETUP.md#backend-configuration), including exact allowed origins. Keep keys backend-only and never use `VITE_` secret variables. A consented microphone check makes billable Sarvam calls when configured.
 
-`npm run dev` starts Vite for development and proxies `/api` to FastAPI on port 8000. Use the built frontend served by FastAPI for the future phone journey.
+`npm run dev` starts Vite and proxies HTTP/WebSocket `/api` traffic to FastAPI on port 8000. Use the built frontend served by FastAPI over HTTPS/WSS for phone checks.
 
 ## Verified setup results
 
@@ -79,11 +79,11 @@ Phone HTTPS method: Cloudflare Quick Tunnel to the local FastAPI server. See [St
 
 ## Stage 01 interface and checks
 
-Run `npm run dev` and open `http://127.0.0.1:5173/` to choose Hindi or English and try the speaker check. Only the validated language preference is stored. No microphone permission is requested, and no audio or assessment request is sent. A usable browser/device voice is required for the selected language; the app explains missing voices in that language.
+Run `npm run dev` and open `http://127.0.0.1:5173/` to choose Hindi or English and try the speaker check. Only the validated language preference is stored. The speaker check does not request microphone access. Stage 02 enables a separate microphone action that first explains Sarvam processing and asks for consent. A usable browser/device voice is required for the selected language; the app explains missing voices in that language.
 
 To preview the future flow, open `http://127.0.0.1:5173/?preview=1` and tap the translated **Open screen preview** control after choosing a language. Manual buttons advance through simulated listening, transcription, assessment, follow-up, result, and retry screens. Visible and spoken notices identify invented examples. The production build never exposes these controls, including when `?preview=1` is present.
 
-Run `npm test` for the 15 frontend tests, then `npm run build`. The tests use Node's built-in runner and a fake speech engine; no new dependencies were added. The FastAPI HTTP smoke check and six existing Python tests also passed. Browser checks covered refresh persistence, cancellation/reset, both preview languages, missing-Hindi-voice recovery, and production preview isolation. English reached the browser's speaking state; audible quality was not assessed. See [Stage 01 verification and phone checklist](docs/01_VERIFICATION.md) for evidence and remaining checks.
+Stage 01 historically passed 15 frontend tests, build/HTTP checks, and six Python tests. Browser checks covered refresh persistence, cancellation/reset, both preview languages, missing-Hindi-voice recovery, and production preview isolation. English reached the browser's speaking state; audible quality was not assessed. See [Stage 01 verification and phone checklist](docs/01_VERIFICATION.md). Current Stage 02 checks cover 28 frontend and 28 Python tests; see its guide for commands and limitations.
 
 ## Progress
 
@@ -91,12 +91,12 @@ Run `npm test` for the 15 frontend tests, then `npm run build`. The tests use No
 - [x] Write implementation instructions.
 - [x] 00 Local setup and verification complete; phone HTTPS procedure selected (not exercised).
 - [ ] 01 Frontend implemented and locally checked; actual Android voices and enlarged-text checks pending.
-- [ ] 02 External STT permitted, consent-based Sarvam stream and Hindi/English/Hinglish transcription tested.
+- [ ] 02 External STT permitted; streaming implemented and locally checked; live Hindi/English/Hinglish and phone recognition pending.
 - [ ] 03 Context/masking/gating tested; approved Terra account access, Responses reasoning, and latency checked.
 - [ ] 04 Real-time warnings and multilingual browser speech work on the phone.
 - [ ] 05 End-to-end latency/quality/costs measured, required cases tested, and repo submitted.
 
-Before the next coding task, ask for approval as required by AGENTS.md. Stage 02 implementation has not started. Current priority is STT integration and recognition testing, then context, reasoning, warnings, multilingual spoken output, and end-to-end measurements. The existing browser TTS is reused; its real-phone acceptance remains open. No files are staged or committed by the agent.
+Before the next coding task, ask for approval as required by AGENTS.md. Finish Stage 02 live recognition/phone measurements before starting Stage 03. At the latest private presence check the Sarvam key was absent and local model entries did not match the selected values; the user is editing them privately. Mocked transport checks do not establish recognition accuracy or latency. No files are staged or committed by the agent.
 
 ## Before submission
 

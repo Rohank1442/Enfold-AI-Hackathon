@@ -2,7 +2,7 @@
 
 Purpose: preserve the agreed scope and user experience so implementation does not drift.
 
-Status: Stage 00 and Stage 01 local milestones remain valid. The architecture below remains the target. The approved configuration-only migration selects `saaras:v4` and `gpt-6.1-terra`; provider integration is still unimplemented. Previous milestone evidence is retained, and current configuration checks are recorded in Stage 00.
+Status: Stage 00/01 local milestones remain valid. Stage 02 implements consent-bound PCM capture, FastAPI streaming, the Sarvam strategy, and redacted captions; local checks pass, but live recognition/phone acceptance remains open. Context management, Responses reasoning, and warnings remain planned. Defaults remain `saaras:v4` and `gpt-6.1-terra`. See Stage 02 for current evidence and limitations.
 
 ## Source and required behaviour
 
@@ -28,7 +28,7 @@ The brief does not clearly define the start of its 20-second clock. Retain stop-
 
 Included: spoken descriptions of suspicious calls/messages, language preference, limited clarification, assessment, immediate safe guidance, replay, and a new-check action. Text entry may be an accessibility/debug fallback but never replaces working voice.
 
-The next implementation uses external Sarvam streaming STT only if event rules permit it. No assignment PDF or official sample pack exists in this checkout, so permission cannot be established from these files. Record the relevant rule/organiser confirmation before transmitting audio. If external STT is forbidden, pause for a scoped alternative; do not silently add a local implementation.
+The user confirmed on 17 December 2026 that the hackathon permits external STT APIs. Sarvam streaming is implemented; account access remains untested. No assignment PDF or official sample pack exists in this checkout. Per-check app consent is separate from event permission. No local STT implementation is included.
 
 Excluded initially: detecting incoming numbers, accessing WhatsApp or cellular calls, analysing live call audio, reporting a complaint automatically, screenshots, link reputation, family sharing, offline claims, Parts B/C. These are not dependencies for Part A.
 
@@ -40,7 +40,7 @@ Excluded initially: detecting incoming numbers, accessing WhatsApp or cellular c
 4. After selection, app-generated copy, errors, microphone instructions, model questions, results, and speech use that language. Technical errors remain server-side. Browser permission dialogs are controlled by the OS/browser and may follow device language.
 5. A labelled language button remains available. Changing language stops audio/recording and starts a fresh check; it never carries a Hindi conversation into a new English session.
 6. Recognise Hindi, English, and Hinglish using automatic input-language detection. Detection never changes the user's Hindi/English response preference. Hinglish is mixed-language input, not a third required interface locale; test its recognition separately rather than promise accuracy.
-7. Before audio capture or provider connections, explain in the selected language that audio goes to Sarvam and masked descriptions go to OpenAI. Require an explicit continue/consent action with decline available. Cancel/withdrawal ends consent for further capture/transmission; ask again for a new check. Done stops capture and allows the already-consented buffered frames to finalise. Keep consent only in memory for the current check; do not persist it, recordings, or conversation content on the device.
+7. Before audio capture or provider connections, explain the selected provider processing in the chosen language. Stage 02 discloses Sarvam and possible provider retention, with GPT explicitly unconnected; Stage 03 must extend consent for masked descriptions sent to OpenAI. Require an explicit continue/consent action with decline available. Cancel/withdrawal ends consent for further capture/transmission; ask again for a new check. Done stops capture and allows the already-consented buffered frames to finalise. Keep consent only in memory for the current check; do not persist it, recordings, or conversation content on the device.
 
 ## Screens and states
 
@@ -92,16 +92,15 @@ The earlier `gpt-5-mini` target is superseded. [OpenAI deprecations](https://dev
 
 ## Module boundaries
 
-| Proposed file/module | Responsibility |
+| File/module (future modules labelled) | Responsibility |
 | --- | --- |
 | app/main.py | Application assembly, lifespan, routes/static files |
 | app/config.py | Validate environment settings |
-| app/schemas.py | Typed requests, responses, action enums |
-| app/routes.py | Thin HTTP/WebSocket handlers, consent/start validation, safe error mapping |
-| app/conversation.py | Per-session segment revisions, bounded masked context, meaningful-update gate, follow-up count, completion |
-| app/assessment.py | Responses API adapter, structured parsing, trusted instructions |
-| app/privacy.py | Mask sensitive values before context retention/GPT; preserve risk meaning |
-| app/audio.py | Validate/bound audio frames and conversion where needed; no local inference |
+| app/schemas.py (future) | Typed reasoning responses and action enums |
+| app/streaming.py | Consent/start validation, bounded PCM, segment revisions, relay, deadlines, safe errors |
+| app/conversation.py (future) | Bounded masked context, meaningful-update gate, follow-up count, completion |
+| app/assessment.py (future) | Responses API adapter, structured parsing, trusted instructions |
+| app/privacy.py | Conservative caption masking; extend/test cross-segment PII handling before GPT |
 | app/speech/base.py | Small streaming STT Strategy protocol and normalised events |
 | app/speech/sarvam_provider.py | Sole implemented STT strategy: provider socket, authentication, framing, event mapping |
 | index.html | Vite document shell |
@@ -113,22 +112,24 @@ The earlier `gpt-5-mini` target is superseded. [OpenAI deprecations](https://dev
 | src/i18n.js | Hindi/English copy, approved actions, synthetic examples, and language storage helpers |
 | src/speech.js | Browser speech lifecycle, voice matching, deadlines, and cancellation |
 | src/hooks/useSpeech.js | React binding and speech cleanup on unmount/page exit |
-| src/hooks/useAudioStream.js | Planned microphone/PCM capture and WebSocket cleanup, consent-bound |
+| src/hooks/useAudioStream.js | Consent-bound React stream lifecycle and page/unmount cleanup |
+| src/audio/ | PCM conversion, worklet, browser resource ownership, and WebSocket controller |
+| src/ui/StreamPanel.jsx | Consent/replay, provisional/final captions, Done, withdrawal, and recovery |
 | vite.config.js | React build into app/static; development API proxy |
 | app/static/ | Generated React build served by FastAPI; ignored by Git |
 | tests/ | Meaningful service/API tests with mocked providers |
 
-The Stage 00 skeleton and Stage 01 React interface/browser speech controller are implemented and locally checked. All streaming/context/reasoning modules above remain planned. Only the language preference persists. Development previews require `?preview=1` plus an explicit action; production exposes no preview controls. FastAPI serves the Vite build. Use ordinary functions and a small streaming protocol with configured strategy selection. Implement only Sarvam now. Local ASR is a future extension; model downloads, quantization, CPU/GPU inference tuning, and local provider comparisons are removed from current stages. No database, durable queue, agent framework, or elaborate factory is needed.
+Stage 00/01 and Stage 02 local implementation checks are recorded in their guides. Streaming/capture are implemented; conversation context, reasoning, and warnings remain future. Only language preference persists. Development previews require `?preview=1` plus an explicit action; production exposes no preview controls. FastAPI serves the Vite build. Sarvam is the sole strategy. Local ASR, model downloads, quantization, inference tuning, and provider comparisons remain outside current stages. No database, durable queue, agent framework, or elaborate factory is needed.
 
-## Planned application contract
+## Application contract and future extensions
 
 - `GET /api/health`: readiness and safe capability flags; never secrets or filesystem paths.
-- `WS /api/stream`: proposed same-origin application endpoint; it is not Sarvam's wire protocol. Validate Origin against configured application origins, connection limits, and a first `start` message containing response language, audio format, check ID if continuing, flow generation, and explicit consent. Browser audio frames carry bounded monotonically ordered sequence numbers. Controls include stop/finalize and cancel/reset. Never send a provider key to the client.
-- Server events: `ready`, `transcript.partial`, `transcript.final`, `assessment`, `follow_up`, `result`, and recoverable/fatal `error`. Assign application session/segment IDs and revision numbers independently of provider fields. A partial replaces the previous hypothesis for that segment; a final commits it once. Late revisions/events from an old flow generation cannot mutate a new check.
+- `WS /api/stream`: implemented same-origin endpoint, separate from Sarvam's protocol. Validate configured Origin, admission limits, then explicit consent, response language, generation, and audio format in `start`. Binary PCM carries a four-byte monotonic sequence prefix. Controls are `stop` and `cancel`; see Stage 02 for the exact contract. There is no server context continuation yet.
+- Implemented server events: `ready`, `transcript.partial`, `transcript.final`, `complete`, and safe `error`. Application IDs and revisions prevent duplicate finals and stale updates. `assessment`, `follow_up`, and `result` belong to future stages. Health's `transcription_configured` means key presence only; false availability flags do not authenticate provider access.
 - An assessment contains `risk_level`, `indicators`, `explanation`, `recommended_action`, and the retained three-category `verdict`. `recommended_action` is a reviewed action-code enum, rendered as a trusted localised template. Include `context_revision`, `decision_id`, `kind` (`warning`, `follow_up`, `result`), and nullable `question` to distinguish provisional warnings from completion. Stage 03 owns schema constraints. Errors never masquerade as successful assessments.
-- `DELETE /api/checks/{session_id}`: clears current state on new check; short TTL is also required.
+- Future `DELETE /api/checks/{session_id}`: clears retained reasoning context; short TTL will also be required. Stage 02 retains no server conversation content after socket cleanup.
 
-These replace the unimplemented completed-clip `/api/transcriptions` and per-turn `/api/checks` POST plan; do not build both paths for this hackathon. Only `/` and `/api/health` currently exist.
+These replace the unimplemented completed-clip upload plan. Current routes are `/`, `/api/health`, and WebSocket `/api/stream`, plus generated static assets. Future reasoning contracts below are not implemented.
 
 Keep random session IDs in browser memory, and bounded masked context/question count on the server (proposed idle TTL 900 seconds). Use one process and one active reasoning request per session. A small queue retains only the newest meaningful pending revision. Repeated events or decisions cannot append duplicated segments, count a follow-up twice, or replay warnings. Completed checks stay final until reset. Bound sockets, frames, stream duration, context size, retries, and usage without adding a new service.
 
@@ -138,17 +139,17 @@ Input language detection and response language are separate. A stable, meaningfu
 
 | Existing file(s) | Conflict or missing capability |
 | --- | --- |
-| `app/config.py` | Configuration migration complete: Sarvam key/model, Terra default/override, optional independent keys, retained bounds, and both secrets excluded from repr. Runtime provider checks belong to the future adapters. |
-| `.env.example` | Secret-free Sarvam/Terra template migrated. Local `.env` model entries updated with unrelated entries preserved. No credentials belong in Git. |
+| `app/config.py` | Sarvam/Terra defaults, independent optional keys, exact allowed origins, stream limits, and secrets excluded from repr. Actual account access remains unverified. |
+| `.env.example` | Secret-free models/origins/limits. The user is privately configuring ignored `.env`; it was untouched during Stage 02. |
 | `tests/test_config.py` | Updated defaults/overrides, optional independent keys, blank fallback, invalid provider/model, repr redaction, and template checks; numeric/environment tests preserved. |
-| `app/main.py`, `scripts/verify_stage00.py` | Only health/static serving exists, and the smoke test asserts exactly two routes/capabilities false. Extend both when new endpoints are actually implemented; configuration alone must not claim readiness. |
-| `src/ui/App.jsx`, `src/flow.js`, `src/i18n.js` | Normal microphone is disabled and state transitions are synthetic. Add consent, live partial/final handling, warning state, redacted captions, and current external-processing copy. Preserve localisation, safe rendering, and development-preview isolation. |
-| `tests/frontend/flow.test.js` | Its normal-flow prohibition is correct for the current scaffold; update it to allow actual provider events after consent while retaining the prohibition on synthetic production results. |
-| `vite.config.js` | HTTP proxy has no WebSocket upgrade setting; add `ws: true` when the stream is implemented. |
-| `src/hooks/useSpeech.js`, `src/speech.js` | Reusable browser TTS already exists. Coordinate microphone/queue shutdown with it; preserve cancellation and language matching. |
-| `requirements.txt`, `requirements.lock.txt`, `.gitignore` | No local ASR packages were installed. Choose/pin a supported async Sarvam client or direct WebSocket client only after a working install; old model ignore entries can remain harmless safeguards. |
+| `app/main.py`, `scripts/verify_stage00.py` | Health/static plus thin streaming route; HTTP smoke checks include generated worklet assets. Local socket smoke uses an injected test strategy, never a production mock flag. |
+| `src/ui/App.jsx`, `src/flow.js`, `src/i18n.js` | Live consent/capture/captions enabled; synthetic previews stay development-only. Warning and reasoning states remain future work. |
+| `tests/frontend/flow.test.js`, `tests/frontend/audio.test.js` | Real capture entry allowed; synthetic production results prohibited; mocked transport/worklet lifecycle covered. |
+| `vite.config.js` | HTTP and WebSocket proxy enabled with `ws: true`. |
+| `src/hooks/useSpeech.js`, `src/speech.js` | Browser TTS reused for consent; stopped before capture. Real phone voice quality remains unverified. |
+| `requirements.txt`, `requirements.lock.txt`, `.gitignore` | Direct `websockets==17.4` dependency matches installed lock. No local ASR package; credentials/audio/build outputs remain ignored. |
 
-The new consent flow, masking, context manager, STT strategy, and Responses integration do not yet exist. No real Sarvam/OpenAI calls or new latency/accuracy measurements have been performed. Keep previous milestones as historical evidence, not evidence that this revised pipeline works.
+Consent, basic caption masking, STT strategy, and streaming now exist. Masking is not complete anonymisation; extend/test it before future GPT requests. Context manager and Responses integration remain absent. No real Sarvam/OpenAI calls or measured provider latency/accuracy exist. Preserve prior evidence without treating mocked transport as recognition validation. The target diagram above includes future context/reasoning/warning components.
 
 ## References for implementation
 

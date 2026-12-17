@@ -1,5 +1,7 @@
 # Stage 01 — implementation and verification
 
+Current note: Stage 02 now enables the normal microphone through a separate consent screen. Statements about a disabled microphone below describe the historical Stage 01 build. See [Stage 02](02_SPEECH_INPUT.md#implementation-and-verification) for current checks.
+
 Scope: historical Stage 01 checks of React JavaScript with Vite, language preference, mobile screens, and browser speech output. The pending plan now uses consent-based Sarvam WebSocket streaming and OpenAI Responses reasoning; those features are not covered by these results. No new npm dependencies were added for Stage 01. Every source module has a purpose comment and named functions have role comments.
 
 ## Modules
@@ -61,7 +63,7 @@ Open `http://127.0.0.1:5173/?preview=1`, choose a language, and tap the translat
 
 1. Follow the [Stage 00 HTTPS procedure](00_SETUP.md#phone-https-method) and open FastAPI's HTTPS URL in actual Android Chrome. The tunnel is not yet installed/verified.
 2. Choose Hindi, tap the speaker check, and confirm intelligible Hindi. If unavailable, enable/download a Hindi voice through the device's speech settings and retry. Do not substitute English.
-3. Repeat in English. Test replay, stop, and language switching while sound is playing. Confirm that no microphone permission or recording occurs at this stage.
+3. Repeat in English. Test replay, stop, and language switching while sound is playing. The speaker test itself must not request microphone permission; in the current build the separate microphone journey requires explicit consent.
 4. Check normal and enlarged device text sizes, button readability, and absence of horizontal scrolling. Repeat after refreshing the selected language.
 5. Record phone model, Android/Chrome versions, voice names/languages, and observed sound/recovery results. Keep the Stage 01 phone gate unchecked until these observations exist.
 

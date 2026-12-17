@@ -2,7 +2,7 @@
 
 Purpose: establish the user experience and verify voice output on the target phone before investing in model integration. Prerequisite: Stage 00.
 
-Milestone note: the Stage 01 interface and browser TTS are implemented and locally checked; retain the observations below. The revised streaming plan adds consent, connection/recovery, partial/final captions, and real-time warnings in pending Stages 02–04. Input auto-detection must not replace the selected Hindi/English response preference. These additions have not been implemented.
+Milestone note: the Stage 01 interface and browser TTS are implemented and locally checked; retain the observations below. Stage 02 now adds consent, connection/recovery, and partial/final captions; real-time warnings remain pending. Input auto-detection must not replace the selected Hindi/English response preference. See Stage 02 for implementation evidence and the pending live/phone checks.
 
 ## Implement
 
@@ -25,10 +25,10 @@ Milestone note: the Stage 01 interface and browser TTS are implemented and local
 - Listening: `सुन रहे हैं…` / `Listening…`.
 - Stop: `बोलना पूरा हुआ` / `Done speaking`.
 - Replay: `फिर सुनें` / `Hear again`.
-- Recording permission is requested when the user taps the microphone, not on first page load.
+- Recording permission is requested only after the microphone opens consent and the user explicitly agrees, never on page load.
 - A language change cancels current work, clears its session, and prevents late responses from updating the new-language screen.
 - Render suspicious text without active links. Do not show raw exception strings.
-- When enabling live streaming, add localised provider consent with decline/withdrawal before capture/transmission, and replace the current setup-only privacy note. Consent covers Sarvam audio processing and masked OpenAI input; browser permission alone is insufficient. Keep the current no-recording claim only while the microphone is actually disabled.
+- Stage 02 replaces setup-only copy with localised Sarvam consent, possible provider retention, and decline/withdrawal before capture/transmission. GPT is explicitly unconnected; Stage 03 must extend consent for masked OpenAI requests. Browser permission alone is insufficient.
 
 ## Exit checklist
 
@@ -39,6 +39,6 @@ Milestone note: the Stage 01 interface and browser TTS are implemented and local
 - [ ] Phone layout is readable at normal and enlarged text sizes, without horizontal scrolling.
 - [x] Development previews have visible/spoken labels; production preview isolation was checked in the browser.
 
-Implementation and verification details are in [01_VERIFICATION.md](01_VERIFICATION.md). Local checks do not complete the real-phone acceptance gate. Stage 02 has not started.
+Implementation and verification details are in [01_VERIFICATION.md](01_VERIFICATION.md). Local checks do not complete the real-phone acceptance gate. Stage 02 implementation and local checks are recorded separately; live recognition acceptance remains open.
 
-Next: [02_SPEECH_INPUT.md](02_SPEECH_INPUT.md), after its API-permission and coding-approval gates. The completed Stage 01 work remains a milestone; new streaming functionality needs separate tests. Supply commit commands for the user rather than staging/committing.
+Next: [02_SPEECH_INPUT.md](02_SPEECH_INPUT.md), for current streaming evidence; external STT permission and Stage 02 coding approval were supplied by the user. The completed Stage 01 work remains a milestone; new streaming functionality needs separate tests. Supply commit commands for the user rather than staging/committing.
