@@ -92,17 +92,17 @@ export default function App() {
             </section>
             <button className="secondary" disabled={busy} aria-describedby="stage-note" onClick={flow.preview ? nextPreview : () => navigate("OPEN_CAPTURE")}><Icon name="microphone" />{text.microphone}</button>
           </>}
-          {flow.screen === "capture" && <StreamPanel language={flow.language} text={text} onExit={() => navigate("RESET")} onHearConsent={hearMessage} onStopSpeech={speech.cancel} />}
+          {flow.screen === "capture" && <StreamPanel language={flow.language} text={text} speech={speech} onExit={() => navigate("RESET")} onHearConsent={hearMessage} onStopSpeech={speech.cancel} />}
           {flow.screen === "listening" && <div className="flow-content"><span className="listening-mark" aria-hidden="true"><Icon name="microphone" /></span><button className="primary" onClick={nextPreview}>{text.done}</button></div>}
           {["transcribing", "assessing"].includes(flow.screen) && <div className="flow-content"><p>{text.preview.notice}</p><button className="primary" onClick={nextPreview}>{text.preview.next}</button></div>}
           {flow.screen === "follow-up" && <div className="flow-content"><p className="question">{text.preview.question}</p><button className="primary" disabled={busy} onClick={nextPreview}><Icon name="microphone" />{text.answer}</button><button className="secondary" onClick={hearMessage}><Icon name="speaker" />{text.hearQuestion}</button></div>}
           {flow.screen === "result" && <section className="flow-content"><p className="verdict">{text.verdicts.scam}</p><h2>{text.reason}</h2><p>{text.preview.reason}</p><h2>{text.nextAction}</h2><p>{text.actions.AVOID_LINK_VERIFY_BANK}</p><button className="primary" onClick={hearMessage}><Icon name="speaker" />{text.hearAnswer}</button><button className="secondary" onClick={() => navigate("RESET")}>{text.newCheck}</button></section>}
           {flow.screen === "error" && <section className="flow-content"><p>{text.preview.errorText}</p><button className="primary" onClick={() => navigate("RESET")}>{text.retry}</button></section>}
-          <div className="speech-feedback">
+          {flow.screen !== "capture" && <div className="speech-feedback">
             <p role="status" aria-live="polite">{text.speechStatus[speech.status]}</p>
             {speech.error && <div className="error-note" role="alert"><p>{text.speechErrors[speech.error]}</p><button className="secondary" onClick={hearMessage}><Icon name="speaker" />{text.hearAgain}</button></div>}
             {busy && <button className="secondary" onClick={speech.cancel}>{text.stopAudio}</button>}
-          </div>
+          </div>}
           {flow.preview && flow.screen !== "ready" && <button className="quiet" onClick={() => navigate("RESET")}>{text.cancel}</button>}
           <p className="stage-note" id="stage-note">{text.stageNotice}</p>
           {storageFailed && <p className="error-note" role="alert">{text.storageWarning}</p>}

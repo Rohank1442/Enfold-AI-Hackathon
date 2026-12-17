@@ -17,9 +17,13 @@ export default function useSpeech() {
     controller.current = instance;
     /** Stop sound on page exit while allowing restoration from browser cache. */
     function stopOnPageHide() { instance.cancel(); }
+    /** Do not continue speaking sensitive guidance when the app is backgrounded. */
+    function visibilityChanged() { if (document.hidden) instance.cancel(); }
     window.addEventListener("pagehide", stopOnPageHide);
+    document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
       window.removeEventListener("pagehide", stopOnPageHide);
+      document.removeEventListener("visibilitychange", visibilityChanged);
       instance.dispose();
       controller.current = null;
     };

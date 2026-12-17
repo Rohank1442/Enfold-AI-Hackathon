@@ -1,13 +1,33 @@
-/* Present consent, live redacted captions, and transcription-only recovery controls. */
+/* Present consent, captions, and validated bilingual spoken guidance with manual recovery. */
+import { useEffect, useRef } from "react";
+import { decisionSpeech } from "../decisionSpeech.js";
 import useAudioStream from "../hooks/useAudioStream.js";
 import Icon from "./Icon.jsx";
 
 /** Keep the real microphone journey separate from synthetic preview rendering. */
-export default function StreamPanel({ language, text, onExit, onHearConsent, onStopSpeech }) {
+export default function StreamPanel({ language, text, onExit, onHearConsent, onStopSpeech, speech }) {
   const stream = useAudioStream();
   const labels = text.stream;
   const active = ["connecting", "listening", "finalizing", "assessing", "follow_up"].includes(stream.status);
   const canRetry = !stream.error?.startsWith("reasoning_") && !["auth", "quota", "provider_config", "not_configured"].includes(stream.error);
+  const lastSpoken = useRef(null);
+  const speechRef = useRef(speech);
+  speechRef.current = speech;
+  const message = decisionSpeech(stream.decision, text);
+  const hasDecision = ["follow_up", "result"].includes(stream.status);
+
+  // Speak each committed decision once, after capture has stopped; replay remains explicit.
+  useEffect(() => {
+    if (!hasDecision || !message || !stream.decision?.decision_id || lastSpoken.current === stream.decision.decision_id) return;
+    lastSpoken.current = stream.decision.decision_id;
+    speechRef.current.speak(message, language);
+  }, [hasDecision, message, language, stream.decision]);
+
+  // Unmounting or replacing this check must stop queued guidance as well as capture.
+  useEffect(() => () => speechRef.current.cancel(), []);
+
+  /** Replay the current validated decision without making a new reasoning request. */
+  function replay() { if (hasDecision && message) speech.speak(message, language); }
 
   /** Stop all app speech before opening the microphone permission flow. */
   function start() {
@@ -40,9 +60,13 @@ export default function StreamPanel({ language, text, onExit, onHearConsent, onS
         {stream.status === "result" && <h3>{text.verdicts[stream.decision.verdict]}</h3>}
         <p>{stream.decision.explanation}</p>
         <p>{text.actions[stream.decision.recommended_action]}</p>
-        {stream.status === "follow_up" && <><p>{stream.decision.question}</p><button className="primary" onClick={start}>{text.answer}</button></>}
+        {stream.status === "follow_up" && <><p>{stream.decision.question}</p><button className="primary" disabled={speech.status !== "idle"} onClick={start}>{text.answer}</button></>}
+        <button className="secondary" onClick={replay}><Icon name="speaker" />{stream.status === "follow_up" ? text.hearQuestion : text.hearAnswer}</button>
         {stream.status === "result" && <button className="primary" onClick={exit}>{text.newCheck}</button>}
       </div>}
+      <p role="status" aria-live="polite">{text.speechStatus[speech.status]}</p>
+      {speech.error && <div className="error-note" role="alert"><p>{text.speechErrors[speech.error]}</p><button className="secondary" onClick={hasDecision ? replay : onHearConsent}>{text.hearAgain}</button></div>}
+      {speech.status !== "idle" && <button className="secondary" onClick={onStopSpeech}>{text.stopAudio}</button>}
       {stream.segments.length > 0 && <div className="captions" aria-label={labels.final}>
         {stream.segments.map((segment) => <div className={segment.final ? "caption-final" : "caption-partial"} key={segment.segment_id}>
           <p className="caption-label">{segment.final ? labels.final : labels.partial}</p>

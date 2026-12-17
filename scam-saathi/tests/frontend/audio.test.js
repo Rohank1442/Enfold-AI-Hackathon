@@ -227,7 +227,9 @@ test("reasoning consent, follow-up continuation, and final result keep one check
   h.transcript("transcript.final", 2);
   h.event({ type: "assessing", generation: "generation-1" });
   assert.equal(h.states.at(-1).status, "assessing");
-  h.event({ type: "assessment", generation: "generation-1", kind: "follow_up", explanation: "Identity is unverified.", recommended_action: "VERIFY_INDEPENDENTLY", question: "Did they request payment?" });
+  h.event({ type: "assessment", decision_id: "decision-one", generation: "generation-1", kind: "follow_up", explanation: "Identity is unverified.", recommended_action: "VERIFY_INDEPENDENTLY", question: "Did they request payment?" });
+  assert.equal(h.states.at(-1).status, "follow_up");
+  h.event({ type: "assessment", decision_id: "decision-one", generation: "generation-1", kind: "follow_up" });
   assert.equal(h.states.at(-1).status, "follow_up");
   await h.controller.start("en-IN", true, true);
   assert.equal(h.sockets.length, 1);
@@ -237,7 +239,7 @@ test("reasoning consent, follow-up continuation, and final result keep one check
   h.event({ type: "assessing", generation: "generation-2" });
   h.event({ type: "assessment", generation: "generation-1", kind: "result" });
   assert.equal(h.states.at(-1).status, "assessing");
-  h.event({ type: "assessment", generation: "generation-2", kind: "result", verdict: "not_sure", explanation: "Identity is unverified.", recommended_action: "VERIFY_INDEPENDENTLY" });
+  h.event({ type: "assessment", decision_id: "decision-two", generation: "generation-2", kind: "result", verdict: "not_sure", explanation: "Identity is unverified.", recommended_action: "VERIFY_INDEPENDENTLY" });
   assert.equal(h.states.at(-1).status, "result");
   assert.equal(h.sockets[0].readyState, 3);
   assert.equal(h.timers.size, 0);

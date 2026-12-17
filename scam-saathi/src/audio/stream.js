@@ -31,6 +31,7 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
   let byteLimit = 45 * 32000;
   let firstSent = null;
   let firstPartial = null;
+  const spokenDecisions = new Set();
 
   /** Publish transient state only while the React owner remains mounted. */
   function publish(changes) {
@@ -81,6 +82,7 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
   async function start(language, consent, reasoningConsent = false) {
     if (disposed || !validLanguage(language) || consent !== true || !["consent", "error", "follow_up"].includes(state.status)) return;
     const continuing = state.status === "follow_up" && socket?.readyState === 1;
+    if (!continuing) spokenDecisions.clear();
     release(continuing);
     const current = epoch;
     abort = new AbortController();
@@ -145,11 +147,15 @@ export function createAudioStream({ prepareAudio, WebSocketClass, location, onCh
             timer = schedule(() => fail("reasoning_timeout"), 18000);
             publish({ status: "assessing" });
           } else if (event.type === "assessment") {
+            if (typeof event.decision_id !== "string" || !event.decision_id || event.decision_id.length > 64) throw new Error("protocol");
+            if (spokenDecisions.has(event.decision_id)) return;
             if (state.status !== "assessing" || !["follow_up", "result"].includes(event.kind)
               || typeof event.explanation !== "string" || event.explanation.length > 350
               || !["STOP_CONTACT", "AVOID_LINK_VERIFY_BANK", "VERIFY_INDEPENDENTLY", "NO_ACTION_REQUESTED", "URGENT_FINANCIAL_LOSS"].includes(event.recommended_action)
               || (event.kind === "result" && !["scam", "looks_safe", "not_sure"].includes(event.verdict))
               || (event.kind === "follow_up" && (typeof event.question !== "string" || event.question.length > 180))) throw new Error("protocol");
+            if (spokenDecisions.size >= 3) throw new Error("protocol");
+            spokenDecisions.add(event.decision_id);
             if (event.kind === "result") release();
             else { unschedule(timer); timer = schedule(() => fail("reasoning_expired"), 115000); }
             publish({ status: event.kind, decision: event });
