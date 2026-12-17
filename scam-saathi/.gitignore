@@ -1,0 +1,20 @@
+# Local settings, Python environments, and generated assets stay out of Git.
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+dist/
+app/static/
+models/
+model-downloads/
+tmp-audio/
+recordings/
+benchmark-recordings/
+*.wav
+*.webm
+*.opus
