@@ -4,16 +4,17 @@ Purpose: establish the user experience and verify voice output on the target pho
 
 ## Implement
 
-1. Create the static HTML/CSS/JavaScript files listed in the architecture. Give each a purpose header and functions a short role comment.
+1. Extend the React JavaScript frontend built with Vite: use `src/ui/App.jsx`, small components/hooks as needed, and `src/ui/styles.css`. Keep `index.html` as the document shell; `app/static` is generated build output. Give each source file a purpose header and functions a short role comment. FastAPI serves the production build from the same origin.
 2. Implement first-launch Hindi/English selection using native-script large buttons. Keep only the language preference in localStorage. Returning users see their chosen-language home screen directly.
-3. Put every interface string in i18n.js, including errors, loading text, accessibility labels, verdict labels, and action templates. Set `document.documentElement.lang`.
-4. Implement explicit UI states: language, ready, listening, transcribing, assessing, follow-up, result, error. Use clearly marked synthetic fixtures to preview follow-up/result screens, not hardcoded production answers.
+3. Put every interface string in `src/i18n.js`, including errors, loading text, accessibility labels, verdict labels, and action templates. Set `document.documentElement.lang`.
+4. Implement explicit UI states in React (a small reducer is sufficient): language, ready, listening, transcribing, assessing, follow-up, result, error. Use clearly marked synthetic fixtures to preview follow-up/result screens, not hardcoded production answers.
 5. Implement browser speech output. Load voices both initially and on `voiceschanged`; choose a matching Hindi or English voice by language tag rather than a hardcoded voice name.
 6. Add a user-initiated speaker check after selection: a brief phrase in that language. Initial autoplay can be blocked; retain a large listen/replay action.
 7. Before a new utterance, cancel queued app speech. Handle start/end/error events and release disabled controls. Handle empty voice lists with a bounded wait and a visible failure rather than spinning forever.
 8. If Hindi voice is unavailable, explain the issue in Hindi and guide the user to enable a Hindi voice in device speech settings, or add another speech-output provider later. Do not silently switch to English or claim voice compliance passed.
 9. Provide a microphone button and a large done-speaking button. Actual capture/upload is Stage 02. Do not automatically record while the app is talking.
 10. Provide hear-again, new-check, cancel, and language-change actions. Keep the most relevant one prominent; avoid showing all controls at once.
+11. Release speech listeners and browser resources in React effect cleanup. Verify mount/unmount behaviour under StrictMode without duplicate speech or microphone access. Render untrusted text through React text interpolation; never use `dangerouslySetInnerHTML`.
 
 ## Copy and behaviour
 

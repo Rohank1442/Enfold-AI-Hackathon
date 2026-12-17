@@ -4,6 +4,8 @@
 
 This is a time-limited Part A voice-safety app. Read README.md and docs/PRODUCT_AND_ARCHITECTURE.md before changes. Follow docs/00_SETUP.md through docs/05_TEST_AND_SUBMIT.md in sequence. The user has authorised these instruction documents; implement application code when asked to begin a stage. Complete the requested stage and its meaningful checks before moving to another stage unless the user authorises multiple stages.
 
+Before every coding task, ask the user to approve the proposed scope and wait for approval before editing source or documentation. Approval covers the agreed task and its verification fixes; request fresh approval before expanding the scope. Use React JavaScript with Vite for the frontend and FastAPI for the backend. When commits are requested, divide them by responsibility and inspect each staged diff before committing.
+
 Do not add automatic caller identification, real fraud-number lists, a database, authentication, screenshot processing, link checking, native mobile code, or Parts B/C without a scope change. Do not spawn additional agents unless explicitly requested.
 
 ## Code quality

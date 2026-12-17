@@ -36,6 +36,8 @@ Run relevant variants in Hindi and English, including natural Hinglish. If the e
 
 Choose a host that supports the Python runtime, selected model RAM, model downloads/cache, and a public HTTPS endpoint. Do not assume a static-only or short-lived serverless host can run local ASR models. Verify a cold boot before handing off. A temporary tunnel may work for development but depends on the laptop/server staying online; disclose that limitation if used.
 
+For the React/Vite frontend, run `npm ci` and `npm run build` before starting FastAPI. Include the generated `app/static` directory in the deployed artifact; it is not committed to Git. Node is required for the build, while FastAPI serves the resulting files at runtime.
+
 For the initial in-memory session implementation, run one worker. Document request limits and idle expiry. Keep API credentials in the host's secret configuration. Public inference endpoints need sensible upload, duration, session, and request-rate limits; no open debugging routes or permissive cross-origin configuration by default.
 
 The final README must include:

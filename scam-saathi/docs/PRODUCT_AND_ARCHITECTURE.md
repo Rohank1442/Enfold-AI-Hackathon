@@ -50,7 +50,7 @@ Excluded initially: detecting incoming numbers, accessing WhatsApp or cellular c
 | Result | Hear again | Verdict, reason, next action; secondary new-check action |
 | Recoverable error | Retry or hear again | Explain the specific problem simply; retain safe context where possible |
 
-Use large tap targets (design goal at least 48 CSS pixels), readable fonts (roughly 20px body), high contrast, labels plus icons, and minimal motion. Do not encode meaning only in colour. Do not force transcript review on every turn; offer a correction/re-record action without preventing a voice-only journey. Use textContent for any untrusted text.
+Use large tap targets (design goal at least 48 CSS pixels), readable fonts (roughly 20px body), high contrast, labels plus icons, and minimal motion. Do not encode meaning only in colour. Do not force transcript review on every turn; offer a correction/re-record action without preventing a voice-only journey. Render untrusted text with React text interpolation; never use `dangerouslySetInnerHTML`.
 
 Scam example: `लिंक मत खोलिए। यह धोखाधड़ी लगती है। अकाउंट बंद करने का डर दिखाकर OTP मांगा जा रहा है। अपने बैंक कार्ड पर लिखे नंबर से बैंक से पुष्टि कीजिए।`
 
@@ -72,13 +72,17 @@ Android Chrome serves the UI, records microphone audio, uploads the completed cl
 | app/speech/base.py | Transcription protocol and result type |
 | app/speech/vosk_provider.py | Language-specific Vosk models |
 | app/speech/whisper_provider.py | Multilingual faster-whisper adapter |
-| static/index.html | Semantic mobile screen structure |
-| static/styles.css | Responsive older-user layout |
-| static/app.js | UI states, requests, recording, and speech coordination |
-| static/i18n.js | All interface strings and action translations |
+| index.html | Vite document shell |
+| src/main.jsx | React root and shared style import |
+| src/ui/App.jsx | React screen components and explicit UI state |
+| src/ui/styles.css | Responsive older-user layout |
+| src/i18n.js | Planned interface strings and action translations |
+| src/hooks/ | Planned small hooks for requests, recording, and speech cleanup |
+| vite.config.js | React build into app/static; development API proxy |
+| app/static/ | Generated React build served by FastAPI; ignored by Git |
 | tests/ | Meaningful service/API tests with mocked providers |
 
-This is proposed, not already implemented. Consolidate tiny modules if it reduces complexity without mixing responsibilities. No React, Node dependency, database, queues, or custom ASR scheduling infrastructure is needed.
+The Stage 00 React/Vite and FastAPI skeleton is implemented; speech, assessment, hooks, and localisation modules remain planned. Use JavaScript React with Vite and a Node build environment. FastAPI serves the generated build from the same origin; Node is not needed to serve that build. Consolidate tiny modules where useful. No database, queues, or custom ASR scheduling infrastructure is needed.
 
 ## Small API contract
 

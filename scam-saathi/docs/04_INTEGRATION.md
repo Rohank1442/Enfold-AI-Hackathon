@@ -4,6 +4,8 @@ Purpose: make all required steps work together on Android Chrome. Prerequisite: 
 
 ## Implement and exercise
 
+Connect the React/Vite screens and browser-resource hooks to the FastAPI API. Build with Vite and serve `app/static` through FastAPI for the phone journey; the Vite development proxy is for local development.
+
 1. Connect the microphone recording to transcription and pass its result to the check endpoint. Keep transcription and assessment services separate even if the UI runs them sequentially.
 2. On follow-up response, display and speak the question. Return to an answer-ready state after speech ends; recording begins with the user's tap. The user never needs to type.
 3. On final result, render the translated verdict, short reason, and trusted action template. Speak the same meaning, with urgent protective action first when needed. Avoid repeating the action twice.

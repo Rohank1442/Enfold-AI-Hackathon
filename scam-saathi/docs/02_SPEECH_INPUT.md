@@ -4,6 +4,8 @@ Purpose: transcribe real Android Chrome recordings and choose an ASR provider ba
 
 ## Browser capture and backend audio
 
+Implement browser capture in the React/Vite frontend using a small hook with cleanup on cancellation and unmount. Send audio to the same-origin FastAPI API; keep model adapters on the backend.
+
 1. Use getUserMedia for microphone input and MediaRecorder for the completed utterance. Feature-detect recording MIME types; prefer a supported Opus format and send the real type.
 2. Capture only after a tap. Provide done/cancel, a visible recording state, and a 45-second ceiling. On stop/cancel/navigation release every media track and object URL.
 3. Upload the actual recorded blob with language to `/api/transcriptions`. Do not rename WebM/Opus bytes to `.wav` and assume they are PCM.
