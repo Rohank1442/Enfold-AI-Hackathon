@@ -10,10 +10,10 @@ An older adult describes a suspicious call or message by voice, answers at most 
   - Bilingual React/Vite mobile UI (`hi-IN` / `en-IN`) with browser TTS playback (`src/ui/App.jsx`, `src/ui/StreamPanel.jsx`, `src/speech.js`, `src/decisionSpeech.js`).
   - Consent-gated microphone capture via `AudioWorklet` (16 kHz `pcm_s16le` frames) over same-origin `WS /api/stream` (`src/audio/`, `src/hooks/useAudioStream.js`, `app/streaming.py`).
   - Sarvam Realtime STT adapter (`STT_MODEL=saaras:v4`, `language_code=auto`) with redacted partial/final captions (`app/speech/sarvam_provider.py`, `app/privacy.py`).
-  - Bounded in-memory masked conversation context, 2-question cap, and OpenAI Responses structured reasoning (`OPENAI_MODEL=gpt-6.1-terra`, `store=False`) with reviewed action templates (`app/conversation.py`, `app/assessment.py`, `app/actions.py`).
-- **Automated checks passing locally (mocked providers):** `40` Python unit tests (`unittest`) and `32` frontend unit tests (`npm test`).
-- **Pending / blocked items before final submission:**
-  - **Live OpenAI reasoning blocked:** Retries against `api.openai.com` currently return `HTTP 429 credit_balance_exhausted`; live `gpt-6.1-terra` reasoning, follow-up turns, and resulting spoken playback remain unverified.
+  - Bounded in-memory masked conversation context, 2-question cap, and configurable reasoning via OpenAI Responses (`OPENAI_MODEL=gpt-6.1-terra`, `store=False`) or Google Gemini (`REASONING_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3-flash-preview` via Google's OpenAI-compatible JSON mode) with reviewed action templates (`app/conversation.py`, `app/assessment.py`, `app/actions.py`).
+- **Automated checks passing locally (mocked providers):** `41` Python unit tests (`unittest`) and `32` frontend unit tests (`npm test`).
+- **Live provider & phone status:**
+  - `gemini-3-flash-preview` passed a live synthetic `ResponsesReasoner.assess` call (`reasoning_ms=6032`, `input_tokens=574`, `output_tokens=103`, structured `scam` verdict). OpenAI `api.openai.com` remains blocked on account `HTTP 429 credit_balance_exhausted`.
   - **End-of-turn assessment only:** Reasoning runs after `Done` / turn finalization; mid-stream provisional warnings (`kind == "warning"`) are not implemented yet.
   - **Phone & Stage 05 measurements pending:** Real Android Google Chrome HTTPS/WSS testing, Hindi/English device voice verification, official sample-pack testing, and live latency/WER/cost measurements have not been completed.
 
@@ -44,9 +44,12 @@ Copy `.env.example` to `.env` (already ignored by Git) and add your backend-only
 ```dotenv
 SARVAM_API_KEY=
 OPENAI_API_KEY=
+GEMINI_API_KEY=
 STT_PROVIDER=sarvam
 STT_MODEL=saaras:v4
+REASONING_PROVIDER=openai
 OPENAI_MODEL=gpt-6.1-terra
+GEMINI_MODEL=gemini-3-flash-preview
 MAX_AUDIO_SECONDS=45
 MAX_UPLOAD_BYTES=8388608
 SESSION_TTL_SECONDS=900
@@ -55,8 +58,9 @@ MAX_STREAMS=2
 ```
 
 Notes on configuration:
-- Keep both API keys strictly in backend configuration; never expose them in `VITE_*` variables, URLs, or logs.
-- `load_dotenv()` does **not** override an `OPENAI_API_KEY` already set in your terminal or Windows User/System environment variables. Ensure the configured key's OpenAI **Organization** and **Project** have active API credits and spend limits > `$0`.
+- Set `REASONING_PROVIDER=gemini` and add `GEMINI_API_KEY` (plus optional `GEMINI_MODEL`, default `gemini-3-flash-preview`) to use Google AI Studio's free tier; set `REASONING_PROVIDER=openai` with `OPENAI_API_KEY` (and funded Organization/Project API credits) for OpenAI Responses.
+- Keep all API keys strictly in backend configuration; never expose them in `VITE_*` variables, URLs, or logs.
+- `load_dotenv()` does **not** override environment variables already set in your terminal or Windows User/System environment variables.
 - Run **one** Uvicorn worker (`--workers` is not used) because active conversation state is held in process memory.
 
 ### 4. Start the app
@@ -93,7 +97,7 @@ Mobile microphone capture (`getUserMedia`) requires a secure HTTPS context:
 ## Automated tests and smoke checks
 
 ```powershell
-# Backend unit tests (40 tests, mocked Sarvam/OpenAI providers)
+# Backend unit tests (41 tests, mocked Sarvam/OpenAI/Gemini providers)
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # Frontend unit tests (32 tests, mocked browser audio/WebSocket/speech APIs)
@@ -137,7 +141,7 @@ Key modules:
 
 - **Consent & minimal persistence:** Only the `hi-IN` / `en-IN` preference is stored in `localStorage`. Explicit consent is required per check before microphone capture or external streaming; declining or cancelling stops capture and closes sockets immediately.
 - **Masking & no content logging:** `mask_transcript` and identity masking redact digits, spoken numbers, links, emails, and secret values while keeping negation and risk indicators before captions are displayed or text is sent to OpenAI. Audio and conversation text are kept only transiently in memory and are not persisted or logged.
-- **Provider retention & network dependency:** Live transcription and reasoning require network access and external APIs (Sarvam receives audio; OpenAI receives masked text with `store=False`). App-side transient handling does not imply zero provider-side retention.
+- **Provider retention & network dependency:** Live transcription and reasoning require network access and external APIs (Sarvam receives audio; OpenAI or Google Gemini receives masked text). Note that Google AI Studio's free tier may permit Google to use submitted prompts/outputs to improve products, and app-side transient handling (`store=False` on OpenAI) does not imply zero provider-side retention. Also note the UI consent banner text currently still names OpenAI.
 - **Safety boundaries:** The assistant never asks for OTP/PIN/CVV/passwords/account numbers, never advises screen sharing or moving money to a "safe account", and does not perform incoming-call interception, caller reputation checks, or guaranteed fraud detection.
 
 ## Build guides

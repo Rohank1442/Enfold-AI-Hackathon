@@ -25,32 +25,48 @@ class ConfigurationTests(unittest.TestCase):
         """Load the selected models without requiring unused provider credentials."""
         settings = load_settings()
         self.assertEqual(settings.openai_api_key, "")
+        self.assertEqual(settings.gemini_api_key, "")
         self.assertEqual(settings.sarvam_api_key, "")
         self.assertEqual(settings.stt_provider, "sarvam")
         self.assertEqual(settings.stt_model, "saaras:v4")
+        self.assertEqual(settings.reasoning_provider, "openai")
         self.assertEqual(settings.openai_model, "gpt-6.1-terra")
+        self.assertEqual(settings.gemini_model, "gemini-3-flash-preview")
 
     def test_provider_credentials_are_independent(self) -> None:
-        """Allow STT configuration without OpenAI credentials and vice versa."""
-        for variable in ("SARVAM_API_KEY", "OPENAI_API_KEY"):
+        """Allow STT configuration without reasoning credentials and vice versa."""
+        for variable in ("SARVAM_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
             with self.subTest(variable=variable), patch.dict(os.environ, {variable: "synthetic-secret"}):
                 settings = load_settings()
                 self.assertEqual(settings.openai_model, "gpt-6.1-terra")
+                self.assertEqual(settings.gemini_model, "gemini-3-flash-preview")
                 self.assertEqual(settings.stt_model, "saaras:v4")
-                other_key = settings.openai_api_key if variable == "SARVAM_API_KEY" else settings.sarvam_api_key
-                self.assertEqual(other_key, "")
+                if variable == "SARVAM_API_KEY":
+                    self.assertEqual(settings.openai_api_key, "")
+                    self.assertEqual(settings.gemini_api_key, "")
+                elif variable == "OPENAI_API_KEY":
+                    self.assertEqual(settings.sarvam_api_key, "")
+                    self.assertEqual(settings.gemini_api_key, "")
+                else:
+                    self.assertEqual(settings.sarvam_api_key, "")
+                    self.assertEqual(settings.openai_api_key, "")
 
     def test_blank_model_settings_use_defaults(self) -> None:
         """Keep older blank model entries compatible with keyless setup."""
-        with patch.dict(os.environ, {"STT_MODEL": " ", "OPENAI_MODEL": ""}):
+        with patch.dict(os.environ, {"STT_MODEL": " ", "OPENAI_MODEL": "", "GEMINI_MODEL": " ", "REASONING_PROVIDER": ""}):
             settings = load_settings()
             self.assertEqual(settings.stt_model, "saaras:v4")
+            self.assertEqual(settings.reasoning_provider, "openai")
             self.assertEqual(settings.openai_model, "gpt-6.1-terra")
+            self.assertEqual(settings.gemini_model, "gemini-3-flash-preview")
 
     def test_openai_model_is_configurable(self) -> None:
-        """Permit an explicit model override without making an API request."""
-        with patch.dict(os.environ, {"OPENAI_MODEL": "synthetic-model-override"}):
-            self.assertEqual(load_settings().openai_model, "synthetic-model-override")
+        """Permit explicit model overrides without making an API request."""
+        with patch.dict(os.environ, {"OPENAI_MODEL": "synthetic-model-override", "REASONING_PROVIDER": "gemini", "GEMINI_MODEL": "synthetic-gemini"}):
+            settings = load_settings()
+            self.assertEqual(settings.openai_model, "synthetic-model-override")
+            self.assertEqual(settings.reasoning_provider, "gemini")
+            self.assertEqual(settings.gemini_model, "synthetic-gemini")
 
     def test_example_is_secret_free_and_loads_selected_models(self) -> None:
         """Keep the published template compatible with the real settings loader."""
@@ -59,11 +75,16 @@ class ConfigurationTests(unittest.TestCase):
         template = dotenv_values(Path(__file__).resolve().parent.parent / ".env.example")
         self.assertEqual(template["SARVAM_API_KEY"], "")
         self.assertEqual(template["OPENAI_API_KEY"], "")
+        self.assertEqual(template["GEMINI_API_KEY"], "")
         self.assertEqual(template["STT_MODEL"], "saaras:v4")
+        self.assertEqual(template["REASONING_PROVIDER"], "openai")
         self.assertEqual(template["OPENAI_MODEL"], "gpt-6.1-terra")
+        self.assertEqual(template["GEMINI_MODEL"], "gemini-3-flash-preview")
         with patch.dict(os.environ, template, clear=True):
             self.assertEqual(load_settings().stt_provider, "sarvam")
+            self.assertEqual(load_settings().reasoning_provider, template["REASONING_PROVIDER"])
             self.assertEqual(load_settings().openai_model, template["OPENAI_MODEL"])
+            self.assertEqual(load_settings().gemini_model, template["GEMINI_MODEL"])
 
     def test_invalid_limits_fail(self) -> None:
         """Reject invalid limits before the backend starts accepting requests."""
@@ -92,12 +113,20 @@ class ConfigurationTests(unittest.TestCase):
         with patch.dict(os.environ, {"STT_MODEL": "saaras:v3-realtime"}):
             with self.assertRaisesRegex(ValueError, "STT_MODEL"):
                 load_settings()
+        with patch.dict(os.environ, {"REASONING_PROVIDER": "unknown"}):
+            with self.assertRaisesRegex(ValueError, "REASONING_PROVIDER"):
+                load_settings()
 
     def test_secret_is_redacted_from_settings_repr(self) -> None:
-        """Keep both synthetic API keys out of diagnostic representations."""
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-openai-secret", "SARVAM_API_KEY": "synthetic-sarvam-secret"}):
+        """Keep all synthetic API keys out of diagnostic representations."""
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "synthetic-openai-secret",
+            "GEMINI_API_KEY": "synthetic-gemini-secret",
+            "SARVAM_API_KEY": "synthetic-sarvam-secret",
+        }):
             settings_repr = repr(load_settings())
             self.assertNotIn("synthetic-openai-secret", settings_repr)
+            self.assertNotIn("synthetic-gemini-secret", settings_repr)
             self.assertNotIn("synthetic-sarvam-secret", settings_repr)
 
     def test_environment_overrides_dotenv(self) -> None:

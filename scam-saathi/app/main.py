@@ -37,8 +37,13 @@ def create_app(settings: Settings | None = None, provider_factory: ProviderFacto
     @application.get("/api/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         """Report basic service readiness without returning secrets or paths."""
+        assessment_ready = (
+            bool(settings.gemini_api_key and settings.gemini_model)
+            if settings.reasoning_provider == "gemini"
+            else bool(settings.openai_api_key and settings.openai_model)
+        )
         return HealthResponse(
-            assessment_configured=bool(settings.openai_api_key and settings.openai_model),
+            assessment_configured=assessment_ready,
             transcription_configured=bool(settings.sarvam_api_key),
         )
 

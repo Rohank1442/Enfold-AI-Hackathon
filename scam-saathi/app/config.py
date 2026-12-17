@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 
 DEFAULT_STT_MODEL = "saaras:v4"
 DEFAULT_OPENAI_MODEL = "gpt-6.1-terra"
+DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
+REASONING_PROVIDERS = {"openai", "gemini"}
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,9 @@ class Settings:
     session_ttl_seconds: int
     app_origins: tuple[str, ...]
     max_streams: int
+    reasoning_provider: str = "openai"
+    gemini_api_key: str = field(default="", repr=False)
+    gemini_model: str = DEFAULT_GEMINI_MODEL
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -60,6 +65,9 @@ def load_settings() -> Settings:
     max_streams = _positive_int("MAX_STREAMS", 2)
     if max_streams > 8:
         raise ValueError("MAX_STREAMS must not exceed eight for this single-process build.")
+    reasoning_provider = os.getenv("REASONING_PROVIDER", "").strip().lower() or "openai"
+    if reasoning_provider not in REASONING_PROVIDERS:
+        raise ValueError("REASONING_PROVIDER must be 'openai' or 'gemini'.")
     return Settings(
         sarvam_api_key=os.getenv("SARVAM_API_KEY", "").strip(),
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
@@ -71,4 +79,7 @@ def load_settings() -> Settings:
         session_ttl_seconds=_positive_int("SESSION_TTL_SECONDS", 900),
         app_origins=origins,
         max_streams=max_streams,
+        reasoning_provider=reasoning_provider,
+        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL,
     )
